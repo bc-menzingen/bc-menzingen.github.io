@@ -36,13 +36,24 @@ export function shot(
   const contact = (1 - 0.25 * (timing - 0.25) ** 2) * (dx < 0 ? 0.94 : 1);
   // Players naturally use more racket speed from the back of the court.
   const reach = Math.exp((240 - x) / (horizontal * dragLength));
-  if (angle < -Math.atan(0.55)) {
-    const pace = (6.6 + 5.3 * power - 2.4 * Math.abs(bend)) * reach * contact;
-    const room = Math.max(0, (height - 24) / vertical);
+  const clearAngle = Math.atan(0.55);
+  if (angle < -clearAngle) {
+    const steepness = clamp(
+      (-angle - clearAngle) / (Math.PI / 2 - clearAngle),
+      0,
+      1,
+    );
+    // Ease off the power gain on fast swipes for finer control near the line.
+    // A deep contact needs extra pace to carry through the longer flight.
+    const pace =
+      (6.6 + 6.1 * power - 2.4 * Math.max(0, power - 2)) *
+      reach ** 1.15 *
+      contact;
+    // A steeper finish adds lift. Scale it with available headroom and pace
+    // because faster clears lose more vertical speed to drag.
+    const room = Math.max(0, (height - 36) / vertical);
     const lift =
-      Math.sqrt(2 * gravity * room) *
-      (0.75 + Math.min(pace, 36) * 0.025) *
-      (1 - 0.1 * bend);
+      Math.sqrt(2 * gravity * room * (pace / 13)) * (0.8 + 0.42 * steepness);
     return {
       hand,
       name: "Clear",

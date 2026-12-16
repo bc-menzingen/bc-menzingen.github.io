@@ -1,16 +1,14 @@
-import {
-  closestLevel,
-  league,
-  initialElo,
-  initialLevel,
-  playerName,
-  trainingResult,
-  validId,
-  type Rankings,
-} from "./rating";
+import { initialElo, playerName, validId, type Rankings } from "./rating";
+import { closestRange, drawOpponent, league, trainingResult } from "./training";
 import { styles } from "./opponents";
 
 const storageKey = "badminton-player-v1";
+// Older profiles saved a one-based level on either the original five levels
+// or the first simulated ladder. Recover the difficulty before drawing a bot.
+const previousLadder = [
+  434, 477, 548, 605, 650, 731, 845, 933, 1026, 1084, 1273, 1385, 1515, 1720,
+  1773,
+];
 
 function loadPlayer() {
   try {
@@ -18,23 +16,33 @@ function loadPlayer() {
     if (
       typeof data?.id === "string" &&
       validId.test(data.id) &&
-      Number.isSafeInteger(data.elo) &&
-      Number.isInteger(data.level) &&
-      data.level >= 1 &&
-      data.level <= league.length
-    )
+      Number.isSafeInteger(data.elo)
+    ) {
+      const target = Number.isSafeInteger(data.target)
+        ? data.target
+        : data.ladder
+          ? previousLadder[data.level - 1]
+          : [800, 900, 1000, 1100, 1200][data.level - 1];
+      const range = closestRange(target ?? data.elo);
       return {
         id: data.id as string,
         elo: data.elo as number,
-        // Migrate the former five levels by their opponent Elo, retaining the browser ID.
-        level: data.ladder
-          ? (data.level as number)
-          : closestLevel(700 + 100 * data.level),
+        range,
+        bot:
+          range.opponents.find((bot) => bot.name === data.opponent) ??
+          drawOpponent(range),
       };
+    }
   } catch {
     // Private browsing can disable storage.
   }
-  return { id: crypto.randomUUID(), elo: initialElo, level: initialLevel };
+  const range = closestRange(initialElo);
+  return {
+    id: crypto.randomUUID(),
+    elo: initialElo,
+    range,
+    bot: drawOpponent(range),
+  };
 }
 
 export function createProfile(
@@ -45,16 +53,19 @@ export function createProfile(
   const button = root.querySelector<HTMLButtonElement>("#show-ranking")!;
   const dialog = root.querySelector<HTMLDialogElement>("#ranking")!;
   const list = dialog.querySelector(".live-standings")!;
-  const roster = dialog.querySelector<HTMLDetailsElement>("details")!;
-  roster.hidden = !computer;
+  const training = dialog.querySelector<HTMLElement>(".training")!;
+  const roster = training.querySelector("details")!;
+  training.hidden = !computer;
   let player: ReturnType<typeof loadPlayer> | undefined;
   let rankings: Rankings | undefined;
 
   function save() {
+    if (!player) return;
+    const { id, elo, range, bot } = player;
     try {
       localStorage.setItem(
         storageKey,
-        JSON.stringify({ ...player, ladder: 1 }),
+        JSON.stringify({ id, elo, target: range.target, opponent: bot.name }),
       );
     } catch {
       // The current page can still keep score.
@@ -71,21 +82,25 @@ export function createProfile(
   }
 
   function show() {
-    const { id, elo, level } = get();
+    const { id, elo, range, bot } = get();
     dialog.querySelector("h2")!.textContent = playerName(id);
-    const training = dialog.querySelector<HTMLElement>(".training-rating")!;
-    training.hidden = !computer;
-    training.textContent = `Training · ${elo} Elo · Stufe ${level}/${league.length}`;
     if (computer) {
-      const rows = league.map((bot, index) => {
+      training.querySelector(".training-rating")!.textContent =
+        `Training · ${elo} Elo`;
+      training.querySelector(".training-range")!.textContent =
+        `Auslosung · ${range.min}–${range.max} Elo`;
+      training.querySelector(".next-opponent")!.textContent =
+        `Als Nächstes · ${bot.name} · ${styles[bot.style].label}`;
+      const rows = league.map((entry) => {
         const row = document.createElement("li");
-        if (index === level - 1) row.setAttribute("aria-current", "step");
+        if (range.opponents.includes(entry)) row.className = "in-range";
+        if (entry === bot) row.setAttribute("aria-current", "step");
         const score = document.createElement("b");
-        score.textContent = String(bot.elo);
-        row.append(`${bot.name} · ${styles[bot.style].label}`, score);
+        score.textContent = String(entry.elo);
+        row.append(`${entry.name} · ${styles[entry.style].label}`, score);
         return row;
       });
-      roster.querySelector("ol")!.replaceChildren(...rows);
+      training.querySelector("ol")!.replaceChildren(...rows);
     }
     const live = dialog.querySelector<HTMLElement>(".live-rating")!;
     live.hidden = !online;
@@ -104,9 +119,18 @@ export function createProfile(
     }
   }
 
+  function centerDraw() {
+    if (roster.open)
+      roster
+        .querySelector("[aria-current]")
+        ?.scrollIntoView({ block: "center" });
+  }
+
+  roster.ontoggle = centerDraw;
   button.onclick = () => {
     show();
     dialog.showModal();
+    centerDraw();
   };
   dialog.querySelector("button")!.onclick = () => dialog.close();
 
@@ -115,7 +139,7 @@ export function createProfile(
     close: () => dialog.close(),
     finishTraining(won: boolean) {
       const p = get();
-      const result = trainingResult(p.elo, p.level, won);
+      const result = trainingResult(p, won);
       const change = result.elo - p.elo;
       Object.assign(p, result);
       save();

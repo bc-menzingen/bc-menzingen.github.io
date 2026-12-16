@@ -10,7 +10,7 @@ import {
   type Side,
 } from "./match";
 import type { Profile } from "./profile";
-import { league, playerName } from "./rating";
+import { playerName } from "./rating";
 import { createBot, styles } from "./opponents";
 import { readSwing, type Sample } from "./swing";
 import { landingCall } from "./lines";
@@ -160,7 +160,7 @@ export function createCourt(
     gesture = undefined;
     mode = next;
     const player = profile.get();
-    const bot = league[player.level - 1];
+    const { bot, range } = player;
     label("#my-name", playerName(player.id));
     label("#challenger", next === "live" ? opponent : bot.name);
     label("#my-elo", next === "live" ? "" : `${player.elo} Elo`);
@@ -169,7 +169,7 @@ export function createCourt(
       ".rating",
       next === "live"
         ? `Duell · ${liveElo} Elo`
-        : `Training · Stufe ${player.level}/${league.length} · ${styles[bot.style].label}`,
+        : `Training · ${range.min}–${range.max} Elo · ${styles[bot.style].label}`,
     );
     if (!dialog.open) {
       onStart();
@@ -278,7 +278,7 @@ export function createCourt(
     if (paired) return;
     side = 0;
     match = newMatch();
-    controllers = [undefined, createBot(league[profile.get().level - 1])];
+    controllers = [undefined, createBot(profile.get().bot)];
     begin("computer");
     connect();
     runComputer();

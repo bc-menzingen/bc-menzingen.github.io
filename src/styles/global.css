@@ -568,6 +568,18 @@ body.practicing img {
   cursor: pointer;
   color: #b8d5f1;
 }
+#ranking details ol {
+  max-height: 40dvh;
+  overflow-y: auto;
+}
+#ranking details li {
+  padding-inline: 6px;
+  margin-inline: -6px 0;
+}
+#ranking .in-range {
+  background: #ffffff14;
+}
+#ranking .next-opponent,
 #ranking [aria-current="step"] {
   color: var(--lime);
 }

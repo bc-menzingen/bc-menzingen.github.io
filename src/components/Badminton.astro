@@ -120,11 +120,15 @@ const frontTape = near - (floor - net);
   <dialog id="ranking" aria-label="Elo-Rangliste">
     <button aria-label="Schliessen">×</button>
     <h2></h2>
-    <p class="training-rating"></p>
-    <details>
-      <summary>Trainingsgegner · Elo</summary>
-      <ol></ol>
-    </details>
+    <div class="training">
+      <p class="training-rating"></p>
+      <p class="training-range"></p>
+      <p class="next-opponent"></p>
+      <details>
+        <summary>Alle Trainingsgegner · Elo</summary>
+        <ol></ol>
+      </details>
+    </div>
     <p class="live-rating"></p>
     <ol class="live-standings" aria-label="Beste im Duell"></ol>
   </dialog>

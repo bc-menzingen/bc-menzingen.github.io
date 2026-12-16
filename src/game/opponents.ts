@@ -47,6 +47,20 @@ export const styles = {
     attack: 0.36,
     height: 235,
   },
+  deception: {
+    label: "Täuschung",
+    clear: 0.05,
+    drop: 0.5,
+    attack: 0.95,
+    height: 165,
+  },
+  variation: {
+    label: "Längenwechsel",
+    clear: 0.4,
+    drop: 0.8,
+    attack: 0.9,
+    height: 215,
+  },
 };
 
 export type Opponent = {
@@ -70,6 +84,7 @@ export function createBot(bot: Opponent, random = Math.random): Controller {
     aimError = 0,
     prediction = 0;
   let attempted = false;
+  let lastClear = false;
   return (m, side) => {
     const point = m.players[0].score + m.players[1].score;
     const b = m.bird;
@@ -92,12 +107,22 @@ export function createBot(bot: Opponent, random = Math.random): Controller {
     if (x >= 430 || b.vy < 0 || b.y < height || Math.abs(p.x - b.x) > 105)
       return;
     attempted = true;
-    const choice = random();
+    let choice = random();
+    // Alternate deep and short returns, occasionally breaking the pattern.
+    if (bot.style === "variation" && choice < style.drop)
+      choice = lastClear ? style.clear : 0;
     const hand = x < local(p.x, side) ? -1 : 1;
     const speed = bot.pace + noise() * (0.25 + error * 1.15);
     let swing: Swing;
-    if (choice < style.clear || b.y > 345) swing = { dx: hand, dy: -1, speed };
-    else if (choice < style.drop)
+    lastClear = choice < style.clear || b.y > 345;
+    if (lastClear) {
+      // Buy recovery time on low returns and push the opponent back before a drop.
+      const high =
+        b.y > 345 || bot.style === "defense" || bot.style === "variation";
+      swing = high
+        ? { dx: hand, dy: -4, speed: speed + 0.3 }
+        : { dx: hand, dy: -1, speed };
+    } else if (choice < style.drop)
       swing = {
         dx: hand,
         dy: 0,

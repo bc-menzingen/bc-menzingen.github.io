@@ -4,12 +4,14 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { gameFeatures } from "../src/game/features.ts";
 import { landingCall } from "../src/game/lines.ts";
+import { eloDelta, initialElo } from "../src/game/rating.ts";
 import {
-  trainingResult,
-  initialLevel,
+  closestRange,
+  drawOpponent,
   league,
-  eloDelta,
-} from "../src/game/rating.ts";
+  ranges,
+  trainingResult,
+} from "../src/game/training.ts";
 import {
   advance,
   hit,
@@ -140,22 +142,47 @@ test("game tags require their parents and allow either game independently", () =
   });
 });
 
-test("solo results use measured Elo and stay within the rated ladder", () => {
-  const rating = league[initialLevel - 1].elo;
-  assert.deepEqual(trainingResult(1000, initialLevel, true), {
-    elo: 1000 + eloDelta(1000, rating, true),
-    level: initialLevel + 1,
-  });
-  assert.deepEqual(trainingResult(1000, initialLevel, false), {
-    elo: 1000 + eloDelta(1000, rating, false),
-    level: initialLevel - 1,
-  });
-  assert.equal(trainingResult(1000, league.length, true).level, league.length);
-  assert.equal(trainingResult(1000, 1, false).level, 1);
-  assert.ok(
-    trainingResult(1000, league.length, true).elo >
-      trainingResult(1000, 1, true).elo,
-  );
+test("every training range offers several styles and includes ties at its boundaries", () => {
+  const start = closestRange(initialElo);
+  assert.ok(start.min < initialElo && start.max > initialElo);
+  assert.equal(closestRange(0).min, league[0].elo);
+  assert.equal(closestRange(3000).max, league.at(-1).elo);
+  for (const range of ranges) {
+    const { min, max, opponents } = range;
+    assert.deepEqual(
+      opponents,
+      league.filter((bot) => bot.elo >= min && bot.elo <= max),
+    );
+    assert.equal(new Set(opponents.map((bot) => bot.elo)).size, 5);
+    assert.ok(new Set(opponents.map((bot) => bot.style)).size >= 3);
+    for (const [i, bot] of opponents.entries()) {
+      const random = () => (i + 0.5) / opponents.length;
+      assert.equal(drawOpponent(range, undefined, random), bot);
+    }
+  }
+});
+
+test("training scores the actual draw and shifts the whole range after a result", () => {
+  for (const range of ranges) {
+    for (const bot of range.opponents) {
+      for (const won of [true, false]) {
+        const player = { elo: initialElo, range, bot };
+        const result = trainingResult(player, won, () => 0);
+        assert.equal(
+          result.elo,
+          initialElo + eloDelta(initialElo, bot.elo, won),
+        );
+        assert.ok(result.range.opponents.includes(result.bot));
+        assert.notEqual(result.bot.style, bot.style);
+        const step = won ? 1 : -1;
+        if (ranges[range.index + step]) {
+          assert.equal(result.range.index, range.index + step);
+          assert.ok((result.range.min - range.min) * step > 0);
+          assert.ok((result.range.max - range.max) * step > 0);
+        } else assert.equal(result.range, range);
+      }
+    }
+  }
 });
 
 function returnDrive(side, speed, lead = 32) {
@@ -208,6 +235,61 @@ test("a shot on either back line is in, and a harder drive lands out", () => {
       assert.equal(m.fault, extra ? "Aus" : "");
       assert.equal(m.players[extra ? 1 - side : side].score, 1);
     }
+  }
+});
+
+// Meet a descending shuttle just in front of the racket in the backcourt.
+function backcourtClear(side, swing, lead = 45) {
+  const m = newMatch();
+  m.hitter = 1 - side;
+  m.pause = 0;
+  Object.assign(m.players[side], { x: local(105 - lead, side), y: 239 });
+  Object.assign(m.bird, {
+    x: local(105, side),
+    y: 225,
+    vx: (side ? 2 : -2) * horizontal,
+    vy: 4 * vertical,
+  });
+  hit(m, side, swing);
+  assert.match(m.stroke, /Clear/);
+  let apex = m.bird.y;
+  let duration = 0;
+  while (!m.pause && duration < 180) {
+    advance(m);
+    apex = Math.min(apex, m.bird.y);
+    duration++;
+  }
+  assert.equal(m.bird.y, floor);
+  const inside = (local(m.bird.x, 1 - side) - baseline) / horizontal;
+  return { apex, duration, inside, fault: m.fault };
+}
+
+test("strong high clears reach the last half meter while soft and late strokes fall short", () => {
+  for (const side of [0, 1]) {
+    const swing = { dx: 1, dy: -4, speed: 2.2 };
+    for (const speed of [2, 2.2, 2.4]) {
+      const clear = backcourtClear(side, { ...swing, speed });
+      assert.ok(clear.inside >= 0 && clear.inside <= 0.5);
+      assert.equal(clear.fault, "");
+    }
+    const backhand = backcourtClear(side, { ...swing, dx: -1 });
+    assert.ok(backhand.inside >= 0 && backhand.inside <= 0.5);
+    assert.ok(backcourtClear(side, { ...swing, speed: 1.2 }).inside > 1);
+    assert.ok(backcourtClear(side, swing, -30).inside > 1);
+    assert.equal(backcourtClear(side, { ...swing, speed: 3.2 }).fault, "Aus");
+  }
+});
+
+test("steeper swipes and upward finishes add height and hang time at equal speed", () => {
+  const swing = { dx: 1, dy: -0.6, speed: 2.2 };
+  const shallow = backcourtClear(0, swing);
+  for (const high of [
+    backcourtClear(0, { ...swing, dy: -4 }),
+    backcourtClear(0, { ...swing, curve: -0.9 }),
+  ]) {
+    assert.ok(high.apex >= 0 && high.apex < shallow.apex - 0.5 * vertical);
+    assert.ok(high.duration > shallow.duration + 6);
+    assert.ok(high.inside >= 0 && high.inside < shallow.inside);
   }
 });
 

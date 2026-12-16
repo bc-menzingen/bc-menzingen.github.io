@@ -89,7 +89,10 @@ async (page) => {
   // Use a build without a live game endpoint. One drag through two birds counts once.
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(base);
-  await page.evaluate(() => sessionStorage.removeItem('badminton-v1'));
+  await page.evaluate(() => {
+    sessionStorage.removeItem('badminton-v1');
+    localStorage.removeItem('badminton-player-v1');
+  });
   await page.reload();
   const racket = page.locator('#take-racket');
   const robot = page.locator('#play-computer');
@@ -146,6 +149,14 @@ async (page) => {
   const opponent = await page.locator('#challenger').textContent();
   const botElo = await page.locator('#their-elo').textContent();
   assert(opponent && /^\d+ Elo$/.test(botElo), 'Training must show a named opponent with Elo');
+  const readDraw = async () => {
+    const text = await page.locator('#court .rating').textContent();
+    const [, low, high, style] = text.match(/^Training · (\d+)–(\d+) Elo · (.+)$/);
+    const elo = parseInt(await page.locator('#their-elo').textContent(), 10);
+    assert(elo >= Number(low) && elo <= Number(high), 'Opponent must be inside the displayed range');
+    return { min: Number(low), max: Number(high), style };
+  };
+  const first = await readDraw();
   await page.keyboard.press('Escape');
   await page.locator('#court').waitFor({ state: 'hidden' });
   await page.reload();
@@ -153,11 +164,31 @@ async (page) => {
   await page.locator('#show-ranking').click();
   assert(await page.locator('#ranking h2').textContent() === playerName, 'A reload must retain the player name');
   assert((await page.locator('.training-rating').textContent()).includes('1000 Elo'), 'An unfinished match must not affect Elo');
+  assert((await page.locator('.training-range').textContent()).includes(`${first.min}–${first.max}`), 'Profile and court must agree on the draw range');
   await page.locator('#ranking summary').click();
-  assert(await page.locator('#ranking details li').count() > 5, 'The trophy must list the expanded training ladder');
+  assert(await page.locator('#ranking details li').count() > 15, 'The trophy must list the expanded training ladder');
   const selected = await page.locator('#ranking [aria-current="step"]').textContent();
   assert(selected.includes(opponent) && selected.endsWith(botElo.split(' ')[0]), 'A reload must retain the current opponent and rating');
+  await page.waitForFunction(() => {
+    const row = document.querySelector('#ranking .in-range[aria-current="step"]');
+    const list = row.parentElement.getBoundingClientRect();
+    const draw = row.getBoundingClientRect();
+    return draw.top >= list.top && draw.bottom <= list.bottom;
+  });
   await page.keyboard.press('Escape');
+
+  // Let five serves land, then verify that the rematch uses the new draw.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.clock.install();
+  await robot.click();
+  assert(await page.locator('#challenger').textContent() === opponent, 'An unfinished game must keep its draw');
+  await page.clock.runFor(20000);
+  assert(await page.locator('#their-score').textContent() === '5', 'Five missed serves must end the match');
+  await page.locator('#court .again').click();
+  const second = await readDraw();
+  assert(second.min < first.min && second.max < first.max, 'A loss must lower the draw range');
+  assert(second.style !== first.style, 'The next opponent must play a different style');
+  assert(parseInt(await page.locator('#my-elo').textContent(), 10) < 1000, 'A loss must cost Elo');
 
   assert(!foreign.length, `Third-party requests: ${foreign.join(', ')}`);
   assert(!errors.length, `Browser errors: ${errors.join(', ')}`);
