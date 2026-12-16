@@ -1,4 +1,5 @@
 ---
+import Badminton from "../components/Badminton.astro";
 import { getEntry } from "astro:content";
 import { Image } from "astro:assets";
 import "@fontsource/oswald/400.css";
@@ -127,6 +128,7 @@ const current = (href: string) => (path === href ? "page" : undefined);
         <p class="site-info">© {site.title}</p>
       </footer>
     </div>
+    <Badminton />
   </body>
 </html>
 

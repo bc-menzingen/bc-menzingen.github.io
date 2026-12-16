@@ -1,0 +1,276 @@
+---
+import { floor, net } from "../game/match";
+import { far, near, markings, outAreas, project, surface } from "../game/lines";
+
+const backPost = project(500, far);
+const frontPost = project(500, near);
+const backTape = far - (floor - net);
+const frontTape = near - (floor - net);
+---
+
+<div id="badminton" hidden>
+  <svg width="0" height="0" aria-hidden="true" style="position:absolute">
+    <defs>
+      <pattern id="strings" width="6" height="6" patternUnits="userSpaceOnUse">
+        <path d="M6 0H0V6" fill="none" stroke="#90bdd4" stroke-width="1.5" />
+      </pattern>
+      <g id="racket">
+        <path d="M0 37V106" stroke="#10264e" stroke-width="7" />
+        <path d="M0 37V106" stroke="#daeafa" stroke-width="3" />
+        <path
+          d="M0 77V113"
+          stroke="#10264e"
+          stroke-width="13"
+          stroke-linecap="round"
+        />
+        <path
+          d="M0 77V113"
+          stroke="currentColor"
+          stroke-width="10"
+          stroke-dasharray="4 1"
+        />
+        <ellipse
+          rx="32"
+          ry="42"
+          fill="#fff"
+          fill-opacity=".38"
+          stroke="#10264e"
+          stroke-width="10"
+        />
+        <ellipse
+          rx="32"
+          ry="42"
+          fill="url(#strings)"
+          stroke="currentColor"
+          stroke-width="5"
+        />
+        <path
+          d="M-25 -26Q0 -59 25 -26"
+          fill="none"
+          stroke="#fff"
+          stroke-width="3"
+        />
+      </g>
+      <g
+        id="shuttle"
+        stroke="#112c52"
+        stroke-width="2.2"
+        stroke-linejoin="round"
+      >
+        <path
+          d="M-6 -9L-38 -20Q-46 -17 -41 -10Q-48 -5 -43 0Q-48 5 -41 10Q-46 17 -38 20L-6 9Z"
+          fill="#fff"
+        />
+        <path
+          d="M-41 -10L-6 -4M-43 0H-6M-41 10L-6 4M-30 -17Q-36 0 -30 17"
+          fill="none"
+          stroke="#799ab1"
+          stroke-width="1.5"
+        />
+        <path d="M-12 -10H0A10 10 0 0 1 0 10H-12Z" fill="#f8fbff" />
+        <path d="M-11 -9V9" stroke="#1269cc" stroke-width="6" />
+      </g>
+    </defs>
+  </svg>
+  <div id="shuttles" aria-hidden="true"></div>
+  <svg id="practice-racket" aria-hidden="true" viewBox="-95 -95 190 190">
+    <use href="#racket" transform="scale(.78)"></use>
+  </svg>
+  <div class="game-tools">
+    <button id="show-ranking" hidden aria-label="Elo-Rangliste">
+      <svg
+        viewBox="0 0 64 64"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="4"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M18 13H46V23C46 46 18 46 18 23ZM18 17H9Q9 33 22 33M46 17H55Q55 33 42 33M32 40V51M20 52H44" />
+      </svg>
+    </button>
+    <button id="play-computer" hidden aria-label="Gegen den Computer spielen">
+      <svg
+        viewBox="0 0 64 64"
+        aria-hidden="true"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="4"
+      >
+        <path d="M32 17V9M7 30V41M57 30V41M26 46H38" stroke-linecap="round" />
+        <circle cx="32" cy="7" r="4" fill="currentColor" />
+        <rect x="13" y="17" width="38" height="37" rx="10" />
+        <path d="M24 30V35M40 30V35" stroke-width="6" stroke-linecap="round" />
+      </svg>
+    </button>
+    <button id="take-racket" aria-label="Schläger" aria-pressed="false">
+      <svg viewBox="-100 -100 200 200" aria-hidden="true">
+        <g class="swing-count">
+          {Array.from({ length: 10 }, (_, i) => (
+            <circle cx="0" cy="-90" r="7" transform={`rotate(${36 * i})`} />
+          ))}
+        </g>
+        <use
+          href="#racket"
+          transform="translate(21 -22) rotate(43) scale(.96)"
+        ></use>
+      </svg>
+    </button>
+  </div>
+  <dialog id="ranking" aria-label="Elo-Rangliste">
+    <button aria-label="Schliessen">×</button>
+    <h2></h2>
+    <p class="training-rating"></p>
+    <details>
+      <summary>Trainingsgegner · Elo</summary>
+      <ol></ol>
+    </details>
+    <p class="live-rating"></p>
+    <ol class="live-standings" aria-label="Beste im Duell"></ol>
+  </dialog>
+  <dialog id="court" aria-label="Badminton">
+    <div class="scoreboard" aria-live="polite">
+      <div>
+        <span id="my-name">Du</span>
+        <small id="my-elo"></small>
+      </div>
+      <b id="my-score">0</b>
+      <span>:</span>
+      <b id="their-score">0</b>
+      <div>
+        <span id="challenger">Computer</span>
+        <small id="their-elo"></small>
+      </div>
+    </div>
+    <button class="leave" aria-label="Spiel beenden">
+      ×
+    </button>
+    <svg class="arena" viewBox="-80 -38 1160 649.6" aria-hidden="true">
+      <defs>
+        <linearGradient id="ground" x2="0" y2="1">
+          <stop stop-color="#0c866d" />
+          <stop offset="1" stop-color="#076551" />
+        </linearGradient>
+        <linearGradient id="surround" x2="0" y2="1">
+          <stop stop-color="#186193" />
+          <stop offset="1" stop-color="#0e3964" />
+        </linearGradient>
+        <pattern id="mesh" width="7" height="7" patternUnits="userSpaceOnUse">
+          <path d="M0 7V0H7" stroke="#08254a" stroke-width="1.5" fill="none" />
+        </pattern>
+      </defs>
+      <rect
+        x="-80"
+        y={far - 20}
+        width="1160"
+        height="232"
+        fill="url(#surround)"
+      />
+      <path d={surface} fill="url(#ground)" />
+      {outAreas.map((area) => (
+        <path class="out-area" d={area} fill="#d94637" opacity="0" />
+      ))}
+      <path id="court-lines" d={markings.join(" ")} fill="#fff" />
+      <path
+        d={`M${backPost} ${far}L${frontPost} ${near}`}
+        stroke="#002f45"
+        stroke-width="6"
+        opacity=".26"
+      />
+      <g stroke-linecap="round">
+        <path
+          d={`M${backPost} ${backTape}L${frontPost} ${frontTape}v80L${backPost} ${backTape + 80}Z`}
+          fill="url(#mesh)"
+          stroke="#0a294a"
+          stroke-width="2"
+        />
+        <path
+          d={`M${backPost} ${backTape}L${frontPost} ${frontTape}`}
+          stroke="white"
+          stroke-width="6"
+        />
+        {[
+          [backPost, far],
+          [frontPost, near],
+        ].map(([x, y]) => (
+          <g transform={`translate(${x} ${y})`}>
+            <rect x="-15" y="-5" width="30" height="10" rx="4" fill="#0b2a50" />
+            <rect
+              x="-5"
+              y={net - floor - 6}
+              width="10"
+              height={floor - net + 5}
+              rx="3"
+              fill="#142c48"
+            />
+            <rect
+              x="-3"
+              y={net - floor - 4}
+              width="5"
+              height={floor - net + 1}
+              rx="2"
+              fill="#f4c23f"
+            />
+          </g>
+        ))}
+      </g>
+      {["#a7fa60", "#ff9768"].map((color) => (
+        <g class="player" color={color}>
+          <ellipse cy={floor} rx="44" ry="7" opacity=".22" />
+          <g class="feet" fill="currentColor" stroke="#122849" stroke-width="2">
+            {[-1, 1].map(() => (
+              <path d="M-13 -4Q-13 -10 -6 -10H6Q17 -8 17 0Q16 7 5 7L-9 5Q-13 5 -13 -4Z" />
+            ))}
+          </g>
+          <use href="#racket"></use>
+        </g>
+      ))}
+      <ellipse
+        id="foot-target"
+        cy={floor}
+        rx="33"
+        ry="13"
+        stroke="#a7fa60"
+        stroke-width="4"
+        fill="none"
+      />
+      <g id="landing" opacity="0">
+        <ellipse
+          rx="20"
+          ry="12"
+          fill="#06244d"
+          stroke="white"
+          stroke-width="3"
+        />
+        <ellipse rx="15" ry="8" fill="currentColor" />
+      </g>
+      <g
+        id="contact-flash"
+        opacity="0"
+        stroke="#fffcbe"
+        stroke-linecap="round"
+        stroke-width="4"
+      >
+        {Array.from({ length: 8 }, (_, i) => (
+          <path d="M0 -34V-50" transform={`rotate(${i * 45 + 22.5})`} />
+        ))}
+      </g>
+      <g id="flight" fill="#e4ff9a">
+        {Array.from({ length: 6 }, (_, i) => (
+          <circle r={i + 1} opacity={0.09 * i} />
+        ))}
+        <use href="#shuttle"></use>
+      </g>
+    </svg>
+    <div class="feedback">
+      <div class="stroke" aria-live="polite"></div>
+      <div class="rating"></div>
+    </div>
+    <button class="again" hidden aria-label="Nochmals spielen">
+      ↻
+    </button>
+  </dialog>
+</div>
+<script>
+  import "../game/practice";
+</script>

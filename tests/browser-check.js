@@ -86,7 +86,80 @@ async (page) => {
   await dialog.waitFor({ state: 'hidden' });
   assert(await revealed.count() === 1, 'Retry must work');
 
+  // Use a build without a live game endpoint. One drag through two birds counts once.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(base);
+  await page.evaluate(() => sessionStorage.removeItem('badminton-v1'));
+  await page.reload();
+  const racket = page.locator('#take-racket');
+  const robot = page.locator('#play-computer');
+  const swipe = async (y) => {
+    await page.mouse.move(50, y);
+    await page.mouse.down();
+    await page.mouse.move(270, y, { steps: 4 });
+    await page.mouse.up();
+  };
+  await page.mouse.click(120, 410);
+  await page.mouse.click(190, 410);
+  await page.reload();
+  await racket.click();
+  await swipe(540);
+  assert(await page.locator('.swing-count .hit').count() === 0, 'A missed swing must not count');
+  await swipe(410);
+  assert(await page.locator('.swing-count .hit').count() === 1, 'One swing through two shuttles must count once');
+  const flights = await page.locator('#shuttles svg').evaluateAll((birds) =>
+    birds.map((bird) => {
+      const [flight] = bird.getAnimations();
+      const duration = flight.effect.getTiming().duration;
+      flight.currentTime = duration / 2;
+      const box = bird.getBoundingClientRect();
+      return duration >= 800 && box.left > 190 && box.right < innerWidth && box.top + box.height / 2 < 410;
+    })
+  );
+  assert(flights.length === 2 && flights.every(Boolean), 'Both shuttles must arc across the screen before exiting');
+  // A linked image must allow a swipe without following the link or starting native drag.
+  const logo = await page.locator('.logo img').boundingBox();
+  const logoY = logo.y + logo.height / 2;
+  await page.locator('.logo img').click();
+  await racket.click();
+  await swipe(logoY);
+  assert(await page.locator('.swing-count .hit').count() === 2, 'Swiping the linked logo must count');
+  assert(await racket.getAttribute('aria-pressed') === 'true', 'Swiping the logo must not navigate');
+  for (let i = 3; i <= 10; i++) {
+    await page.mouse.click(160, 410);
+    await swipe(410);
+    assert(await robot.isVisible() === (i === 10), 'Unlock on the tenth successful swing');
+  }
+  await robot.click();
+  assert(await page.locator('#court').isVisible(), 'Computer match must open');
+  const linesVisible = await page.locator('#court-lines').evaluate((lines) => {
+    const box = lines.getBBox();
+    const view = lines.ownerSVGElement.viewBox.baseVal;
+    const painted = (x) => lines.isPointInFill(new DOMPoint(x, 490));
+    return box.x > view.x && box.x + box.width < view.x + view.width &&
+      box.y > view.y && box.y + box.height < view.y + view.height &&
+      !painted(58.9) && painted(59.1) && painted(940.9) && !painted(941.1);
+  });
+  assert(linesVisible, 'Both back lines must be visible and painted inside the scoring boundary');
+  const playerName = await page.locator('#my-name').textContent();
+  assert(playerName && playerName !== 'Du', 'A player must have a generated name');
+  const opponent = await page.locator('#challenger').textContent();
+  const botElo = await page.locator('#their-elo').textContent();
+  assert(opponent && /^\d+ Elo$/.test(botElo), 'Training must show a named opponent with Elo');
+  await page.keyboard.press('Escape');
+  await page.locator('#court').waitFor({ state: 'hidden' });
+  await page.reload();
+  await racket.click();
+  await page.locator('#show-ranking').click();
+  assert(await page.locator('#ranking h2').textContent() === playerName, 'A reload must retain the player name');
+  assert((await page.locator('.training-rating').textContent()).includes('1000 Elo'), 'An unfinished match must not affect Elo');
+  await page.locator('#ranking summary').click();
+  assert(await page.locator('#ranking details li').count() > 5, 'The trophy must list the expanded training ladder');
+  const selected = await page.locator('#ranking [aria-current="step"]').textContent();
+  assert(selected.includes(opponent) && selected.endsWith(botElo.split(' ')[0]), 'A reload must retain the current opponent and rating');
+  await page.keyboard.press('Escape');
+
   assert(!foreign.length, `Third-party requests: ${foreign.join(', ')}`);
   assert(!errors.length, `Browser errors: ${errors.join(', ')}`);
-  return { pages: 'passed', captcha: 'passed', thirdPartyRequests: 0, slowestMs: slowest };
+  return { pages: 'passed', captcha: 'passed', badminton: 'passed', thirdPartyRequests: 0, slowestMs: slowest };
 }

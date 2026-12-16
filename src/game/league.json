@@ -1,0 +1,122 @@
+[
+  {
+    "name": "Lio",
+    "style": "balanced",
+    "skill": 0,
+    "pace": 1.35,
+    "anticipate": true,
+    "elo": 434
+  },
+  {
+    "name": "Mira",
+    "style": "defense",
+    "skill": 0.071,
+    "pace": 1.65,
+    "anticipate": true,
+    "elo": 477
+  },
+  {
+    "name": "Nino",
+    "style": "attack",
+    "skill": 0.143,
+    "pace": 1.95,
+    "anticipate": true,
+    "elo": 548
+  },
+  {
+    "name": "Leni",
+    "style": "net",
+    "skill": 0.214,
+    "pace": 1.35,
+    "anticipate": false,
+    "elo": 605
+  },
+  {
+    "name": "Juri",
+    "style": "counter",
+    "skill": 0.286,
+    "pace": 1.35,
+    "anticipate": true,
+    "elo": 650
+  },
+  {
+    "name": "Alva",
+    "style": "balanced",
+    "skill": 0.357,
+    "pace": 1.95,
+    "anticipate": true,
+    "elo": 731
+  },
+  {
+    "name": "Levi",
+    "style": "defense",
+    "skill": 0.429,
+    "pace": 1.95,
+    "anticipate": true,
+    "elo": 845
+  },
+  {
+    "name": "Nora",
+    "style": "attack",
+    "skill": 0.5,
+    "pace": 1.95,
+    "anticipate": false,
+    "elo": 933
+  },
+  {
+    "name": "Silas",
+    "style": "net",
+    "skill": 0.571,
+    "pace": 1.95,
+    "anticipate": true,
+    "elo": 1026
+  },
+  {
+    "name": "Tina",
+    "style": "counter",
+    "skill": 0.643,
+    "pace": 1.65,
+    "anticipate": true,
+    "elo": 1084
+  },
+  {
+    "name": "Remo",
+    "style": "balanced",
+    "skill": 0.714,
+    "pace": 1.95,
+    "anticipate": true,
+    "elo": 1273
+  },
+  {
+    "name": "Elin",
+    "style": "defense",
+    "skill": 0.786,
+    "pace": 1.95,
+    "anticipate": true,
+    "elo": 1385
+  },
+  {
+    "name": "Arno",
+    "style": "attack",
+    "skill": 0.857,
+    "pace": 1.95,
+    "anticipate": true,
+    "elo": 1515
+  },
+  {
+    "name": "Finn",
+    "style": "counter",
+    "skill": 1,
+    "pace": 1.95,
+    "anticipate": true,
+    "elo": 1720
+  },
+  {
+    "name": "Zora",
+    "style": "net",
+    "skill": 0.929,
+    "pace": 1.95,
+    "anticipate": true,
+    "elo": 1773
+  }
+]
