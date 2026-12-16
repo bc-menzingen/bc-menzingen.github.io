@@ -5,6 +5,7 @@ async (page) => {
   const foreign = [];
   const errors = [];
   page.on('request', (request) => { if (!request.url().startsWith(base) && !request.url().startsWith('data:')) foreign.push(request.url()); });
+  page.on('websocket', (socket) => foreign.push(socket.url()));
   page.on('pageerror', (error) => errors.push(error.message));
   const routes = ['', 'ueber-uns/', 'vorstand/', 'kontakt/', 'news/', 'gv-2019/', '29-mai-2018-halle-geschlossen-ersatzprogramm/', '404.html'];
 
@@ -86,7 +87,130 @@ async (page) => {
   await dialog.waitFor({ state: 'hidden' });
   assert(await revealed.count() === 1, 'Retry must work');
 
-  assert(!foreign.length, `Third-party requests: ${foreign.join(', ')}`);
-  assert(!errors.length, `Browser errors: ${errors.join(', ')}`);
-  return { pages: 'passed', captcha: 'passed', thirdPartyRequests: 0, slowestMs: slowest };
+  const result = (badminton) => {
+    assert(!foreign.length, `Third-party requests: ${foreign.join(', ')}`);
+    assert(!errors.length, `Browser errors: ${errors.join(', ')}`);
+    return { pages: 'passed', captcha: 'passed', badminton, thirdPartyRequests: 0, slowestMs: slowest };
+  };
+
+  // Use a build without a live game endpoint. One drag through two birds counts once.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(base);
+  await page.evaluate(() => {
+    sessionStorage.removeItem('badminton-v1');
+    localStorage.removeItem('badminton-player-v1');
+  });
+  await page.reload();
+  if (await page.locator('#badminton').count() === 0) {
+    await page.mouse.click(120, 410);
+    assert(await page.evaluate(() => !sessionStorage.getItem('badminton-v1') && !localStorage.getItem('badminton-player-v1')), 'Disabled games must leave storage untouched');
+    return result('disabled');
+  }
+  const racket = page.locator('#take-racket');
+  const robot = page.locator('#play-computer');
+  await page.waitForFunction(() => !document.querySelector('#badminton').hidden);
+  if (await racket.isHidden()) {
+    await page.mouse.click(120, 410);
+    await page.locator('#shuttles svg').waitFor();
+    await page.reload();
+    await page.locator('#shuttles svg').waitFor();
+    assert(await page.locator('#badminton button:visible').count() === 0, 'Shuttle clicks must not expose game controls');
+    assert(await page.evaluate(() => !localStorage.getItem('badminton-player-v1')), 'Shuttle clicks must not create a player');
+    return result('shuttle-clicks');
+  }
+  const swipe = async (y) => {
+    await page.mouse.move(50, y);
+    await page.mouse.down();
+    await page.mouse.move(270, y, { steps: 4 });
+    await page.mouse.up();
+  };
+  await page.mouse.click(120, 410);
+  await page.mouse.click(190, 410);
+  await page.reload();
+  await racket.click();
+  await swipe(540);
+  assert(await page.locator('.swing-count .hit').count() === 0, 'A missed swing must not count');
+  await swipe(410);
+  assert(await page.locator('.swing-count .hit').count() === 1, 'One swing through two shuttles must count once');
+  const flights = await page.locator('#shuttles svg').evaluateAll((birds) =>
+    birds.map((bird) => {
+      const [flight] = bird.getAnimations();
+      const duration = flight.effect.getTiming().duration;
+      flight.currentTime = duration / 2;
+      const box = bird.getBoundingClientRect();
+      return duration >= 800 && box.left > 190 && box.right < innerWidth && box.top + box.height / 2 < 410;
+    })
+  );
+  assert(flights.length === 2 && flights.every(Boolean), 'Both shuttles must arc across the screen before exiting');
+  // A linked image must allow a swipe without following the link or starting native drag.
+  const logo = await page.locator('.logo img').boundingBox();
+  const logoY = logo.y + logo.height / 2;
+  await page.locator('.logo img').click();
+  await racket.click();
+  await swipe(logoY);
+  assert(await page.locator('.swing-count .hit').count() === 2, 'Swiping the linked logo must count');
+  assert(await racket.getAttribute('aria-pressed') === 'true', 'Swiping the logo must not navigate');
+  for (let i = 3; i <= 10; i++) {
+    await page.mouse.click(160, 410);
+    await swipe(410);
+    assert(await robot.isVisible() === (i === 10), 'Unlock on the tenth successful swing');
+  }
+  await robot.click();
+  assert(await page.locator('#court').isVisible(), 'Computer match must open');
+  const linesVisible = await page.locator('#court-lines').evaluate((lines) => {
+    const box = lines.getBBox();
+    const view = lines.ownerSVGElement.viewBox.baseVal;
+    const painted = (x) => lines.isPointInFill(new DOMPoint(x, 490));
+    return box.x > view.x && box.x + box.width < view.x + view.width &&
+      box.y > view.y && box.y + box.height < view.y + view.height &&
+      !painted(58.9) && painted(59.1) && painted(940.9) && !painted(941.1);
+  });
+  assert(linesVisible, 'Both back lines must be visible and painted inside the scoring boundary');
+  const playerName = await page.locator('#my-name').textContent();
+  assert(playerName && playerName !== 'Du', 'A player must have a generated name');
+  const opponent = await page.locator('#challenger').textContent();
+  const botElo = await page.locator('#their-elo').textContent();
+  assert(opponent && /^\d+ Elo$/.test(botElo), 'Training must show a named opponent with Elo');
+  const readDraw = async () => {
+    const text = await page.locator('#court .rating').textContent();
+    const [, low, high, style] = text.match(/^Training · (\d+)–(\d+) Elo · (.+)$/);
+    const elo = parseInt(await page.locator('#their-elo').textContent(), 10);
+    assert(elo >= Number(low) && elo <= Number(high), 'Opponent must be inside the displayed range');
+    return { min: Number(low), max: Number(high), style };
+  };
+  const first = await readDraw();
+  await page.keyboard.press('Escape');
+  await page.locator('#court').waitFor({ state: 'hidden' });
+  await page.reload();
+  await racket.click();
+  await page.locator('#show-ranking').click();
+  assert(await page.locator('#ranking h2').textContent() === playerName, 'A reload must retain the player name');
+  assert((await page.locator('.training-rating').textContent()).includes('1000 Elo'), 'An unfinished match must not affect Elo');
+  assert((await page.locator('.training-range').textContent()).includes(`${first.min}–${first.max}`), 'Profile and court must agree on the draw range');
+  await page.locator('#ranking summary').click();
+  assert(await page.locator('#ranking details li').count() > 15, 'The trophy must list the expanded training ladder');
+  const selected = await page.locator('#ranking [aria-current="step"]').textContent();
+  assert(selected.includes(opponent) && selected.endsWith(botElo.split(' ')[0]), 'A reload must retain the current opponent and rating');
+  await page.waitForFunction(() => {
+    const row = document.querySelector('#ranking .in-range[aria-current="step"]');
+    const list = row.parentElement.getBoundingClientRect();
+    const draw = row.getBoundingClientRect();
+    return draw.top >= list.top && draw.bottom <= list.bottom;
+  });
+  await page.keyboard.press('Escape');
+
+  // Let five serves land, then verify that the rematch uses the new draw.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.clock.install();
+  await robot.click();
+  assert(await page.locator('#challenger').textContent() === opponent, 'An unfinished game must keep its draw');
+  await page.clock.runFor(20000);
+  assert(await page.locator('#their-score').textContent() === '5', 'Five missed serves must end the match');
+  await page.locator('#court .again').click();
+  const second = await readDraw();
+  assert(second.min < first.min && second.max < first.max, 'A loss must lower the draw range');
+  assert(second.style !== first.style, 'The next opponent must play a different style');
+  assert(parseInt(await page.locator('#my-elo').textContent(), 10) < 1000, 'A loss must cost Elo');
+
+  return result('passed');
 }

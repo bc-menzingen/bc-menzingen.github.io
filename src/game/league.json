@@ -1,0 +1,282 @@
+[
+  {
+    "name": "Lio",
+    "style": "balanced",
+    "skill": 0,
+    "pace": 1.65,
+    "anticipate": true,
+    "elo": 466
+  },
+  {
+    "name": "Ayla",
+    "style": "deception",
+    "skill": 0.029,
+    "pace": 1.65,
+    "anticipate": true,
+    "elo": 469
+  },
+  {
+    "name": "Mira",
+    "style": "defense",
+    "skill": 0.059,
+    "pace": 1.65,
+    "anticipate": true,
+    "elo": 509
+  },
+  {
+    "name": "Ivo",
+    "style": "variation",
+    "skill": 0.088,
+    "pace": 1.35,
+    "anticipate": false,
+    "elo": 547
+  },
+  {
+    "name": "Nino",
+    "style": "attack",
+    "skill": 0.118,
+    "pace": 1.65,
+    "anticipate": true,
+    "elo": 573
+  },
+  {
+    "name": "Leni",
+    "style": "net",
+    "skill": 0.147,
+    "pace": 1.65,
+    "anticipate": true,
+    "elo": 587
+  },
+  {
+    "name": "Juri",
+    "style": "counter",
+    "skill": 0.176,
+    "pace": 1.35,
+    "anticipate": true,
+    "elo": 598
+  },
+  {
+    "name": "Sina",
+    "style": "deception",
+    "skill": 0.206,
+    "pace": 1.65,
+    "anticipate": true,
+    "elo": 642
+  },
+  {
+    "name": "Milo",
+    "style": "variation",
+    "skill": 0.235,
+    "pace": 1.65,
+    "anticipate": true,
+    "elo": 677
+  },
+  {
+    "name": "Lara",
+    "style": "attack",
+    "skill": 0.265,
+    "pace": 1.95,
+    "anticipate": true,
+    "elo": 702
+  },
+  {
+    "name": "Jan",
+    "style": "net",
+    "skill": 0.294,
+    "pace": 1.95,
+    "anticipate": true,
+    "elo": 721
+  },
+  {
+    "name": "Noa",
+    "style": "counter",
+    "skill": 0.324,
+    "pace": 1.65,
+    "anticipate": true,
+    "elo": 728
+  },
+  {
+    "name": "Alva",
+    "style": "balanced",
+    "skill": 0.353,
+    "pace": 1.95,
+    "anticipate": true,
+    "elo": 799
+  },
+  {
+    "name": "Enzo",
+    "style": "deception",
+    "skill": 0.382,
+    "pace": 1.95,
+    "anticipate": true,
+    "elo": 840
+  },
+  {
+    "name": "Levi",
+    "style": "defense",
+    "skill": 0.412,
+    "pace": 1.35,
+    "anticipate": true,
+    "elo": 854
+  },
+  {
+    "name": "Pia",
+    "style": "variation",
+    "skill": 0.441,
+    "pace": 1.65,
+    "anticipate": true,
+    "elo": 902
+  },
+  {
+    "name": "Liv",
+    "style": "balanced",
+    "skill": 0.471,
+    "pace": 1.65,
+    "anticipate": true,
+    "elo": 919
+  },
+  {
+    "name": "Nora",
+    "style": "attack",
+    "skill": 0.5,
+    "pace": 1.95,
+    "anticipate": true,
+    "elo": 955
+  },
+  {
+    "name": "Theo",
+    "style": "defense",
+    "skill": 0.529,
+    "pace": 1.65,
+    "anticipate": true,
+    "elo": 1034
+  },
+  {
+    "name": "Silas",
+    "style": "net",
+    "skill": 0.559,
+    "pace": 1.95,
+    "anticipate": true,
+    "elo": 1056
+  },
+  {
+    "name": "Malin",
+    "style": "deception",
+    "skill": 0.588,
+    "pace": 1.95,
+    "anticipate": true,
+    "elo": 1077
+  },
+  {
+    "name": "Tina",
+    "style": "counter",
+    "skill": 0.618,
+    "pace": 1.95,
+    "anticipate": true,
+    "elo": 1121
+  },
+  {
+    "name": "Beni",
+    "style": "variation",
+    "skill": 0.647,
+    "pace": 1.65,
+    "anticipate": true,
+    "elo": 1188
+  },
+  {
+    "name": "Emil",
+    "style": "net",
+    "skill": 0.676,
+    "pace": 1.65,
+    "anticipate": true,
+    "elo": 1210
+  },
+  {
+    "name": "Remo",
+    "style": "balanced",
+    "skill": 0.706,
+    "pace": 1.95,
+    "anticipate": false,
+    "elo": 1216
+  },
+  {
+    "name": "Luis",
+    "style": "attack",
+    "skill": 0.735,
+    "pace": 1.95,
+    "anticipate": false,
+    "elo": 1232
+  },
+  {
+    "name": "Yara",
+    "style": "counter",
+    "skill": 0.765,
+    "pace": 1.65,
+    "anticipate": false,
+    "elo": 1303
+  },
+  {
+    "name": "Elin",
+    "style": "defense",
+    "skill": 0.794,
+    "pace": 1.65,
+    "anticipate": true,
+    "elo": 1381
+  },
+  {
+    "name": "Arno",
+    "style": "attack",
+    "skill": 0.853,
+    "pace": 1.95,
+    "anticipate": true,
+    "elo": 1439
+  },
+  {
+    "name": "Nela",
+    "style": "balanced",
+    "skill": 0.912,
+    "pace": 1.65,
+    "anticipate": true,
+    "elo": 1450
+  },
+  {
+    "name": "Ella",
+    "style": "deception",
+    "skill": 0.824,
+    "pace": 1.65,
+    "anticipate": false,
+    "elo": 1514
+  },
+  {
+    "name": "Luca",
+    "style": "variation",
+    "skill": 0.882,
+    "pace": 1.65,
+    "anticipate": false,
+    "elo": 1528
+  },
+  {
+    "name": "Finn",
+    "style": "counter",
+    "skill": 1,
+    "pace": 1.65,
+    "anticipate": true,
+    "elo": 1533
+  },
+  {
+    "name": "Mats",
+    "style": "defense",
+    "skill": 0.971,
+    "pace": 1.35,
+    "anticipate": false,
+    "elo": 1538
+  },
+  {
+    "name": "Zora",
+    "style": "net",
+    "skill": 0.941,
+    "pace": 1.65,
+    "anticipate": true,
+    "elo": 1689
+  }
+]

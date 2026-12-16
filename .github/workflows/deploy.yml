@@ -23,6 +23,8 @@ jobs:
       # Optional; unset secrets arrive as empty strings.
       CONTACT_EMAIL: ${{ secrets.CONTACT_EMAIL }}
       CONTACT_PHONE: ${{ secrets.CONTACT_PHONE }}
+      PUBLIC_GAME_SOCKET: ${{ vars.PUBLIC_GAME_SOCKET }}
+      PUBLIC_GAME_FEATURES: ${{ vars.PUBLIC_GAME_FEATURES }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
