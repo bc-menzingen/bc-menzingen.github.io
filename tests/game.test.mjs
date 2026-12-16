@@ -134,12 +134,17 @@ test("game tags require their parents and allow either game independently", () =
       multiplayer: (mask & 11) === 11,
     });
   }
-  assert.deepEqual(gameFeatures(""), {
-    clicks: true,
-    racket: true,
-    computer: true,
-    multiplayer: true,
-  });
+});
+
+test("badminton is off unless explicitly enabled", () => {
+  for (const value of [undefined, "", "  ", "none", "unknown"]) {
+    assert.deepEqual(gameFeatures(value), {
+      clicks: false,
+      racket: false,
+      computer: false,
+      multiplayer: false,
+    });
+  }
 });
 
 test("every training range offers several styles and includes ties at its boundaries", () => {

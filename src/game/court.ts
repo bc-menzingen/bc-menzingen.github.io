@@ -13,6 +13,7 @@ import type { Profile } from "./profile";
 import { playerName } from "./rating";
 import { createBot, styles } from "./opponents";
 import { readSwing, type Sample } from "./swing";
+import { openSocket } from "./socket";
 import { landingCall } from "./lines";
 
 export function createCourt(
@@ -202,18 +203,9 @@ export function createCourt(
 
   function connect() {
     if (!endpoint || socket) return;
-    let ws: WebSocket;
-    try {
-      const url = new URL(endpoint);
-      if (
-        url.protocol !== "wss:" &&
-        !(url.protocol === "ws:" && url.hostname === "127.0.0.1")
-      )
-        return;
-      ws = socket = new WebSocket(url);
-    } catch {
-      return;
-    }
+    const ws = openSocket(endpoint);
+    if (!ws) return;
+    socket = ws;
     ws.onopen = () => {
       if (socket === ws) ws.send(profile.get().id);
     };

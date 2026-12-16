@@ -2,6 +2,9 @@ import { DurableObject } from "cloudflare:workers";
 import { advance, hit, moveTo, newMatch } from "../src/game/match.ts";
 import { validId, playerName } from "../src/game/rating.ts";
 import { Standings } from "./standings.js";
+import { ShuttleBoard } from "./shuttles.js";
+import { shuttleLimit } from "../src/game/shuttles.ts";
+import { gameFeatures } from "../src/game/features.ts";
 
 export default {
   fetch(request, env) {
@@ -9,10 +12,54 @@ export default {
       return new Response(null, { status: 403 });
     if (request.headers.get("Upgrade") !== "websocket")
       return new Response(null, { status: 426 });
-    const id = env.COURT.idFromName("club");
-    return env.COURT.get(id, { locationHint: "weur" }).fetch(request);
+    const features = gameFeatures(env.PUBLIC_GAME_FEATURES);
+    const path = new URL(request.url).pathname;
+    const service =
+      path === "/shuttles" && features.clicks
+        ? env.SHUTTLES
+        : path === "/" && features.multiplayer
+          ? env.COURT
+          : undefined;
+    if (!service) return new Response(null, { status: 404 });
+    const id = service.idFromName("club");
+    return service.get(id, { locationHint: "weur" }).fetch(request);
   },
 };
+
+// Site visitors never enter matchmaking through the shared practice layer.
+export class Shuttles extends DurableObject {
+  board = new ShuttleBoard(
+    this.ctx.storage.sql,
+    gameFeatures(this.env.PUBLIC_GAME_FEATURES).racket,
+  );
+
+  fetch() {
+    const [client, socket] = Object.values(new WebSocketPair());
+    this.ctx.acceptWebSocket(socket);
+    socket.send(JSON.stringify(this.board.snapshot()));
+    return new Response(null, { status: 101, webSocket: client });
+  }
+
+  webSocketMessage(socket, data) {
+    // Allow a sweep through the entire board, then refill at ten events per second.
+    const now = Date.now();
+    const next = Math.max(now, socket.deserializeAttachment() ?? now);
+    if (next - now > shuttleLimit * 100) return socket.close(1008);
+    socket.serializeAttachment(next + 100);
+    const result = this.board.apply(data);
+    if (!result) return;
+    const message = JSON.stringify(result.change);
+    for (const peer of this.ctx.getWebSockets()) {
+      if (peer.readyState !== 1) continue;
+      if (result.oldest) peer.send(JSON.stringify({ remove: result.oldest }));
+      if (peer !== socket) peer.send(message);
+    }
+  }
+
+  webSocketClose(socket) {
+    socket.close(1000);
+  }
+}
 
 // Only active pairs need a timer. A lone socket can hibernate while waiting.
 export class Court extends DurableObject {

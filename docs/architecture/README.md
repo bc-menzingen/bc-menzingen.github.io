@@ -41,11 +41,14 @@ and drops down on hover or focus otherwise.
 
 ## Badminton
 
-[Badminton.astro](../../src/components/Badminton.astro) adds an initially hidden
-overlay to every page. Without JavaScript it stays hidden. The game adds no requests
-to other services in the default build. See [ADR 0005](decisions/0005-keep-live-badminton-optional.md).
+When shuttle clicks are enabled, [Badminton.astro](../../src/components/Badminton.astro)
+adds an initially hidden overlay to every page. Without JavaScript it stays hidden.
+The default build omits the overlay and opens no game connections.
+See [ADR 0005](decisions/0005-keep-live-badminton-optional.md).
 
 - [Practice](../../src/game/practice.ts) leaves a shuttle at each click or tap.
+  With a game endpoint configured, visitors on every page share the same
+  shuttles. Without one, shuttles stay in the tab.
   Pick up the racket to drag through shuttles. Each stroke that hits one or more
   counts once. A fast swipe through the center launches a shuttle faster than
   a glancing hit. The page animation scales the drag curve to the distance to
@@ -107,9 +110,9 @@ net or floor ends the rally.
 
 Set `PUBLIC_GAME_FEATURES` in the local `.env` or as a GitHub Actions repository
 variable. Restart development or rebuild Pages to apply the change. The
-[feature list](../../src/game/features.ts) enables all tags when the variable is
-unset or blank. Use `none` to disable all four. A list enables only the tags it
-contains, subject to their prerequisites.
+[feature list](../../src/game/features.ts) enables only the tags you list, subject
+to their prerequisites. Leave the variable unset or blank, or use `none`, to
+disable everything even when `PUBLIC_GAME_SOCKET` is configured.
 
 | Tag | Enables | Requires |
 | --- | --- | --- |
@@ -118,11 +121,39 @@ contains, subject to their prerequisites.
 | `computer-game` | Unlock training after ten successful swings | Both previous tags |
 | `multiplayer-game` | Live matches and shared Elo | `shuttle-clicks`, `racket` and `PUBLIC_GAME_SOCKET` |
 
-For example, this enables shuttles, swiping and training with no live connection.
+The first release uses `PUBLIC_GAME_FEATURES=shuttle-clicks` in GitHub Actions
+and [Wrangler](../../worker/wrangler.jsonc). The Worker accepts drops, ignores hits
+and closes matchmaking to direct connections. The site and Worker deploy separately.
+To enable shared hits or live matches later, enable the corresponding tags on the
+Worker and redeploy it before changing the site flags. Computer training runs locally.
+
+For example, this enables shuttles, swiping and training without matchmaking.
+Leave `PUBLIC_GAME_SOCKET` unset to keep the shuttles local as well.
 
 ```sh
 PUBLIC_GAME_FEATURES=shuttle-clicks,racket,computer-game
 ```
+
+To enable everything, configure the [Worker](#optional-live-matches) and set
+
+```sh
+PUBLIC_GAME_FEATURES=shuttle-clicks,racket,computer-game,multiplayer-game
+```
+
+### Shared shuttles
+
+With `shuttle-clicks` and `PUBLIC_GAME_SOCKET`, every page connects to
+`/shuttles` on the Worker, including when `multiplayer-game` is disabled.
+The [shuttle board](../../worker/shuttles.js) keeps up to 40 unhit shuttles
+across visits. Each [connection](../../src/game/socket.ts) starts with the
+current set. Drops use whole viewport percentages so shuttles appear at
+corresponding positions on different screens. A hit sends the shuttle flying
+for everyone. Only the visitor swinging the racket earns progress.
+
+Cloudflare receives connection metadata on page load. Other visitors can
+see drops from ordinary clicks, including navigation. The shuttle messages
+omit player IDs, page URLs and clicked elements. See
+[ADR 0008](decisions/0008-share-shuttles-across-visitors.md).
 
 ### Player profiles and Elo
 
@@ -180,23 +211,35 @@ matches. See [ADR 0007](decisions/0007-calibrate-computer-opponents-locally.md).
 For local testing run these commands from the repository root in separate terminals.
 
 ```sh
-npx wrangler@4.173.1 dev --config worker/wrangler.jsonc --local --var SITE_ORIGIN:http://127.0.0.1:4322 --port 8787
-PUBLIC_GAME_SOCKET=ws://127.0.0.1:8787 mise run dev --host 127.0.0.1 --port 4322
+npx wrangler@4.173.1 dev --config worker/wrangler.jsonc --local --var SITE_ORIGIN:http://127.0.0.1:4322 \
+  --var PUBLIC_GAME_FEATURES:shuttle-clicks,racket,computer-game,multiplayer-game --port 8787
+PUBLIC_GAME_FEATURES=shuttle-clicks,racket,computer-game,multiplayer-game \
+  PUBLIC_GAME_SOCKET=ws://127.0.0.1:8787 mise run dev --host 127.0.0.1 --port 4322
 ```
 
-Open the site at `http://127.0.0.1:4322` in two separate browser profiles. In the first,
-start a computer rally. Take the racket in the second. The current point should
-finish and both scores should reset to zero for the live match. Closing either
-court should end the live connection. For the regular browser suite, leave
-`PUBLIC_GAME_FEATURES` and `PUBLIC_GAME_SOCKET` unset and use the preview build.
+Open `http://127.0.0.1:4322` in two browser profiles on different pages.
+Drop a shuttle in the first and reload the second. Both should show the
+same shuttle. Hit it in the second and check that both see the flight.
+Only the second should gain a swing. Put the racket away.
 
-To enable online play, deploy separately from GitHub Pages with
+In the first profile, start a computer rally. Take the racket in the second. The current point should
+finish and both scores should reset to zero for the live match. Closing either
+court should end the live match. The shuttle connection stays open.
+For the regular browser suite, leave `PUBLIC_GAME_SOCKET` unset. Use the
+default build to check that badminton stays off, build with
+`PUBLIC_GAME_FEATURES=shuttle-clicks` to check the first release, or rebuild with
+`PUBLIC_GAME_FEATURES=shuttle-clicks,racket,computer-game` to check training.
+
+To share shuttles, deploy the Worker separately from GitHub Pages with
 `npx wrangler@4.173.1 deploy --config worker/wrangler.jsonc` from a Cloudflare
 account. The [Worker configuration](../../worker/wrangler.jsonc) allows the production
 site origin. Set the GitHub Actions repository variable `PUBLIC_GAME_SOCKET` to the
-public Worker URL using `wss://` and rebuild Pages. Keep credentials out of the URL.
-To disable matchmaking, remove the variable and rebuild. The Worker has its own
-deployment lifecycle. Redeploy it when changing the game protocol or shared physics.
+public Worker URL using `wss://`, include `shuttle-clicks` in
+`PUBLIC_GAME_FEATURES` and rebuild Pages. Keep credentials out of the URL.
+Use the root URL, as the browser selects the shuttle path. To disable matchmaking
+while sharing shuttles, omit `multiplayer-game` from the explicit feature list.
+To turn off both connections, remove the endpoint and rebuild. Redeploy the
+Worker before publishing changes to the protocol, storage or shared physics.
 
 ## Contact details
 

@@ -33,10 +33,11 @@ does not prove correctness.
 
 | Record | Status |
 | --- | --- |
-| [0001 — Build a static site with Astro on GitHub Pages](0001-build-a-static-site-with-astro.md) | accepted, amended by 0004 and 0005 |
+| [0001 — Build a static site with Astro on GitHub Pages](0001-build-a-static-site-with-astro.md) | accepted, amended by 0004, 0005 and 0008 |
 | [0002 — Rebuild the former site from the Wayback Machine](0002-rebuild-the-former-site-from-the-wayback-machine.md) | accepted |
 | [0003 — Show contact details only behind a captcha](0003-show-contact-details-behind-a-captcha.md) | accepted |
 | [0004 — Serve the site at bcmenzingen.ch](0004-serve-the-site-at-bcmenzingen-ch.md) | accepted; amends 0001 |
-| [0005 — Keep live badminton optional](0005-keep-live-badminton-optional.md) | accepted, amends 0001, amended by 0006 |
+| [0005 — Keep live badminton optional](0005-keep-live-badminton-optional.md) | accepted, amends 0001, amended by 0006 and 0008 |
 | [0006 — Separate training and live Elo](0006-separate-training-and-live-elo.md) | accepted, amends 0005 |
 | [0007 — Calibrate computer opponents locally](0007-calibrate-computer-opponents-locally.md) | accepted |
+| [0008 — Share shuttles across visitors](0008-share-shuttles-across-visitors.md) | accepted, amends 0001 and 0005 |

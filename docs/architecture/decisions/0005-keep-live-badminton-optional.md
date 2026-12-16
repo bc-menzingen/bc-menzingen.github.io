@@ -3,7 +3,7 @@ tags: [adr]
 status: accepted
 date: 2026-12-16
 amends: [0001-build-a-static-site-with-astro.md]
-amended-by: [0006-separate-training-and-live-elo.md]
+amended-by: [0006-separate-training-and-live-elo.md, 0008-share-shuttles-across-visitors.md]
 sources:
   - src/components/Badminton.astro
   - src/game/practice.ts
@@ -21,6 +21,9 @@ sources:
 >
 > [ADR 0006](0006-separate-training-and-live-elo.md) adds a browser ID and
 > persistent live ratings for ranked players.
+>
+> [ADR 0008](0008-share-shuttles-across-visitors.md) allows all visitors to share drops
+> and hits on builds configured with the game endpoint and shuttle clicks.
 
 ## Context
 

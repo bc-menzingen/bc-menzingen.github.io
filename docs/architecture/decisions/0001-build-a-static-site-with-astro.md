@@ -2,7 +2,7 @@
 tags: [adr]
 status: accepted
 date: 2026-11-24
-amended-by: [0004-serve-the-site-at-bcmenzingen-ch.md, 0005-keep-live-badminton-optional.md]
+amended-by: [0004-serve-the-site-at-bcmenzingen-ch.md, 0005-keep-live-badminton-optional.md, 0008-share-shuttles-across-visitors.md]
 sources:
   - package.json
   - astro.config.mjs
@@ -18,6 +18,9 @@ sources:
 >
 > [ADR 0005](0005-keep-live-badminton-optional.md) allows a separate game service
 > only for visitors who choose to play on a build configured for live matches.
+>
+> [ADR 0008](0008-share-shuttles-across-visitors.md) allows all visitors to share drops
+> and hits on builds configured with the game endpoint and shuttle clicks.
 
 ## Context
 

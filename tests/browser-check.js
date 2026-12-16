@@ -5,6 +5,7 @@ async (page) => {
   const foreign = [];
   const errors = [];
   page.on('request', (request) => { if (!request.url().startsWith(base) && !request.url().startsWith('data:')) foreign.push(request.url()); });
+  page.on('websocket', (socket) => foreign.push(socket.url()));
   page.on('pageerror', (error) => errors.push(error.message));
   const routes = ['', 'ueber-uns/', 'vorstand/', 'kontakt/', 'news/', 'gv-2019/', '29-mai-2018-halle-geschlossen-ersatzprogramm/', '404.html'];
 
@@ -86,6 +87,12 @@ async (page) => {
   await dialog.waitFor({ state: 'hidden' });
   assert(await revealed.count() === 1, 'Retry must work');
 
+  const result = (badminton) => {
+    assert(!foreign.length, `Third-party requests: ${foreign.join(', ')}`);
+    assert(!errors.length, `Browser errors: ${errors.join(', ')}`);
+    return { pages: 'passed', captcha: 'passed', badminton, thirdPartyRequests: 0, slowestMs: slowest };
+  };
+
   // Use a build without a live game endpoint. One drag through two birds counts once.
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(base);
@@ -94,8 +101,23 @@ async (page) => {
     localStorage.removeItem('badminton-player-v1');
   });
   await page.reload();
+  if (await page.locator('#badminton').count() === 0) {
+    await page.mouse.click(120, 410);
+    assert(await page.evaluate(() => !sessionStorage.getItem('badminton-v1') && !localStorage.getItem('badminton-player-v1')), 'Disabled games must leave storage untouched');
+    return result('disabled');
+  }
   const racket = page.locator('#take-racket');
   const robot = page.locator('#play-computer');
+  await page.waitForFunction(() => !document.querySelector('#badminton').hidden);
+  if (await racket.isHidden()) {
+    await page.mouse.click(120, 410);
+    await page.locator('#shuttles svg').waitFor();
+    await page.reload();
+    await page.locator('#shuttles svg').waitFor();
+    assert(await page.locator('#badminton button:visible').count() === 0, 'Shuttle clicks must not expose game controls');
+    assert(await page.evaluate(() => !localStorage.getItem('badminton-player-v1')), 'Shuttle clicks must not create a player');
+    return result('shuttle-clicks');
+  }
   const swipe = async (y) => {
     await page.mouse.move(50, y);
     await page.mouse.down();
@@ -190,7 +212,5 @@ async (page) => {
   assert(second.style !== first.style, 'The next opponent must play a different style');
   assert(parseInt(await page.locator('#my-elo').textContent(), 10) < 1000, 'A loss must cost Elo');
 
-  assert(!foreign.length, `Third-party requests: ${foreign.join(', ')}`);
-  assert(!errors.length, `Browser errors: ${errors.join(', ')}`);
-  return { pages: 'passed', captcha: 'passed', badminton: 'passed', thirdPartyRequests: 0, slowestMs: slowest };
+  return result('passed');
 }

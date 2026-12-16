@@ -2,6 +2,8 @@ import { createCourt } from "./court";
 import { gameFeatures } from "./features";
 import { createProfile } from "./profile";
 import type { Point } from "./match";
+import { shareShuttles } from "./socket";
+import type { Shuttle, Update } from "./shuttles";
 
 const root = document.querySelector<HTMLElement>("#badminton")!;
 const layer = root.querySelector<HTMLElement>("#shuttles")!;
@@ -11,13 +13,13 @@ const robot = root.querySelector<HTMLButtonElement>("#play-computer")!;
 const key = "badminton-v1";
 const goal = 10;
 const features = gameFeatures(import.meta.env.PUBLIC_GAME_FEATURES);
-const endpoint = features.multiplayer
+const service = features.clicks
   ? import.meta.env.PUBLIC_GAME_SOCKET
   : undefined;
+const endpoint = features.multiplayer ? service : undefined;
 const games = features.computer || Boolean(endpoint);
 const profile = createProfile(root, features.computer, Boolean(endpoint));
-type Shuttle = Point & { angle: number };
-const birds = new Map<SVGSVGElement, Shuttle>();
+const birds = new Map<string, { svg: SVGSVGElement; shuttle: Shuttle }>();
 let count = 0;
 let equipped = false;
 let drag:
@@ -38,27 +40,49 @@ function save() {
   try {
     sessionStorage.setItem(
       key,
-      JSON.stringify({ count, birds: [...birds.values()] }),
+      JSON.stringify({
+        count,
+        birds: share ? [] : [...birds.values()].map(({ shuttle }) => shuttle),
+      }),
     );
   } catch {
     // Storage is optional. Keep playing in the current document.
   }
 }
 
-function add({
-  x,
-  y,
-  angle = Math.random() * 2 * Math.PI,
-}: Point & { angle?: number }) {
+function add(shuttle: Shuttle) {
+  const { id, x, y, angle } = shuttle;
+  if (birds.has(id)) return;
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   svg.setAttribute("viewBox", "-49 -32 64 64");
   svg.innerHTML = '<use href="#shuttle"></use>';
   svg.style.left = x * 100 + "%";
   svg.style.top = y * 100 + "%";
   svg.style.transform = `rotate(${angle}rad)`;
-  birds.set(svg, { x, y, angle });
+  birds.set(id, { svg, shuttle });
   layer.append(svg);
 }
+
+function receive(update: Update) {
+  if ("snapshot" in update) {
+    birds.clear();
+    layer.replaceChildren();
+    update.snapshot.forEach(add);
+  } else if ("drop" in update) {
+    add(update.drop);
+  } else if ("remove" in update) {
+    birds.get(update.remove)?.svg.remove();
+    birds.delete(update.remove);
+  } else {
+    const { id, ux, uy, power } = update.hit;
+    const bird = birds.get(id);
+    if (!bird) return;
+    birds.delete(id);
+    fly(bird.svg, bird.shuttle, ux, uy, power);
+  }
+}
+
+const share = service ? shareShuttles(service, receive) : undefined;
 
 function progress() {
   take
@@ -79,6 +103,7 @@ function equip(value: boolean) {
 const court = createCourt(root, profile, endpoint, () => {
   profile.close();
   equip(false);
+  if (share) return;
   birds.clear();
   layer.replaceChildren();
   save();
@@ -111,8 +136,21 @@ function position(e: PointerEvent) {
   return { x: e.clientX, y: e.clientY };
 }
 
+// Share whole percentages so a drop doesn't reveal precise pointer coordinates.
+function relative(value: number, size: number) {
+  const ratio = Math.min(1, Math.max(0, value / size));
+  return share ? Math.round(ratio * 100) / 100 : ratio;
+}
+
 function drop(e: MouseEvent) {
-  add({ x: e.clientX / layer.clientWidth, y: e.clientY / layer.clientHeight });
+  const shuttle = {
+    id: crypto.randomUUID(),
+    x: relative(e.clientX, layer.clientWidth),
+    y: relative(e.clientY, layer.clientHeight),
+    angle: Math.random() * 2 * Math.PI,
+  };
+  add(shuttle);
+  share?.({ drop: shuttle });
   save();
 }
 
@@ -172,7 +210,7 @@ function sweep(from: Point, to: Point, elapsed: number) {
   const distance = Math.hypot(dx, dy);
   if (!distance) return false;
   let hit = false;
-  for (const [bird, p] of birds) {
+  for (const [id, { shuttle: p }] of birds) {
     const x = p.x * layer.clientWidth - from.x,
       y = p.y * layer.clientHeight - from.y;
     const t = Math.max(
@@ -182,11 +220,12 @@ function sweep(from: Point, to: Point, elapsed: number) {
     const offset = Math.hypot(x - t * dx, y - t * dy) / 37;
     if (offset > 1) continue;
     hit = true;
-    birds.delete(bird);
     const power =
       Math.min(1, distance / Math.max(16, elapsed) / 2.5) *
       (1 - 0.4 * offset ** 2);
-    fly(bird, p, dx / distance, dy / distance, power);
+    const change = { hit: { id, ux: dx / distance, uy: dy / distance, power } };
+    receive(change);
+    share?.(change);
   }
   return hit;
 }
@@ -223,7 +262,11 @@ document.addEventListener("pointerdown", (e) => {
   if (!e.isPrimary || e.button !== 0) return;
   suppressClick = false;
   const target = e.target as Element;
-  if (!equipped || target.closest("button, dialog, .game-tools")) return;
+  if (
+    !equipped ||
+    target.closest("button, dialog, .game-tools, .contact-links")
+  )
+    return;
   target.setPointerCapture(e.pointerId);
   followThrough?.cancel();
   drag = {
@@ -288,7 +331,12 @@ try {
   const saved = JSON.parse(sessionStorage.getItem(key) ?? "null");
   if (features.clicks && saved) {
     count = saved.count;
-    saved.birds.forEach(add);
+    if (!share) {
+      for (const bird of saved.birds) {
+        bird.id ??= crypto.randomUUID();
+        add(bird);
+      }
+    }
   }
 } catch {
   // Start with an empty page if session storage is unavailable.
