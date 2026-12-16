@@ -1,6 +1,6 @@
 import { shuttleLimit, type Change, type Update } from "./shuttles.ts";
 
-export function openSocket(endpoint: string, path?: string) {
+export function socketUrl(endpoint: string) {
   try {
     const url = new URL(endpoint);
     if (
@@ -8,10 +8,20 @@ export function openSocket(endpoint: string, path?: string) {
       !(url.protocol === "ws:" && url.hostname === "127.0.0.1")
     )
       return;
+    return url;
+  } catch {
+    // Invalid configuration. Practice still works locally.
+  }
+}
+
+export function openSocket(endpoint: string, path?: string) {
+  const url = socketUrl(endpoint);
+  if (!url) return;
+  try {
     if (path) url.pathname = path;
     return new WebSocket(url);
   } catch {
-    // Invalid configuration or WebSockets disabled. Practice still works locally.
+    // WebSockets disabled. Practice still works locally.
   }
 }
 

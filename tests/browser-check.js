@@ -7,7 +7,7 @@ async (page) => {
   page.on('request', (request) => { if (!request.url().startsWith(base) && !request.url().startsWith('data:')) foreign.push(request.url()); });
   page.on('websocket', (socket) => foreign.push(socket.url()));
   page.on('pageerror', (error) => errors.push(error.message));
-  const routes = ['', 'ueber-uns/', 'vorstand/', 'kontakt/', 'news/', 'gv-2019/', '29-mai-2018-halle-geschlossen-ersatzprogramm/', '404.html'];
+  const routes = ['', 'ueber-uns/', 'vorstand/', 'kontakt/', 'news/', 'gv-2019/', '29-mai-2018-halle-geschlossen-ersatzprogramm/', '404.html', 'shuttle-reset/'];
 
   for (const width of [320, 390, 768, 800, 1440]) {
     await page.setViewportSize({ width, height: 900 });
@@ -15,6 +15,10 @@ async (page) => {
       const at = `/${route} at ${width}px`;
       await page.goto(`${base}/${route}`);
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `Horizontal overflow on ${at}`);
+      if (route === 'shuttle-reset/') {
+        assert(await page.locator('#shuttle-reset input').isDisabled(), 'The reset form needs a shared board');
+        assert(await page.locator('#shuttle-reset button').isDisabled(), 'Reset must be disabled without the Worker');
+      }
       for (const image of await page.locator('img').all()) {
         await image.scrollIntoViewIfNeeded();
         await page.waitForFunction((element) => element.complete && element.naturalWidth > 0, await image.elementHandle());

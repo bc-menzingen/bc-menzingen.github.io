@@ -9,8 +9,9 @@ interface Props {
   title: string;
   description: string;
   noindex?: boolean;
+  badminton?: boolean;
 }
-const { title, description, noindex = false } = Astro.props;
+const { title, description, noindex = false, badminton = true } = Astro.props;
 const site = (await getEntry("shared", "site"))!.data;
 const { training, welcome, labels } = site;
 const path = Astro.url.pathname;
@@ -129,7 +130,9 @@ const current = (href: string) => (path === href ? "page" : undefined);
         <p class="site-info">© {site.title}</p>
       </footer>
     </div>
-    {gameFeatures(import.meta.env.PUBLIC_GAME_FEATURES).clicks && <Badminton />}
+    {badminton && gameFeatures(import.meta.env.PUBLIC_GAME_FEATURES).clicks && (
+      <Badminton />
+    )}
   </body>
 </html>
 

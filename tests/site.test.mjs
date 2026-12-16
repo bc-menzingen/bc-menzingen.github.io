@@ -15,7 +15,15 @@ const posts = [
   "jassturnier-2018",
   "halle-geschlossen",
 ];
-const routes = ["", "ueber-uns", "vorstand", "kontakt", "news", ...posts];
+const routes = [
+  "",
+  "ueber-uns",
+  "vorstand",
+  "kontakt",
+  "news",
+  "shuttle-reset",
+  ...posts,
+];
 const { CONTACT_EMAIL, CONTACT_PHONE } = process.env;
 const page = (route) =>
   readFile(path.join("dist", route, "index.html"), "utf8");
@@ -39,10 +47,20 @@ for (const route of routes) {
       ),
     );
     assert.match(html, /Dienstags: 20.15 – 22.00 Uhr/);
-    assert.doesNotMatch(html, /wp-content|wpcf7|www\.bcmenzingen\.ch|<form/);
+    assert.doesNotMatch(html, /wp-content|wpcf7|www\.bcmenzingen\.ch/);
+    assert.doesNotMatch(html, /<a [^>]*href="\/shuttle-reset/);
+    if (route !== "shuttle-reset") assert.doesNotMatch(html, /<form/);
     await assertLocalLinks(html);
   });
 }
+
+test("the unlisted reset form cannot submit a password in the URL or drop shuttles", async () => {
+  const html = await page("shuttle-reset");
+  assert.match(html, /content="noindex, follow"/);
+  assert.match(html, /<form [^>]*method="post"/);
+  assert.match(html, /<input [^>]*type="password"[^>]*required/);
+  assert.doesNotMatch(html, /id="badminton"|SHUTTLE_RESET_PASSWORD/);
+});
 
 test("news lists every post, newest first", async () => {
   const html = await page("news");
@@ -78,12 +96,12 @@ test("404 page, favicon, robots.txt and sitemap are published", async () => {
     new RegExp(`Sitemap: ${origin}/sitemap-index.xml`),
   );
   const sitemap = await readFile("dist/sitemap-0.xml", "utf8");
-  for (const route of routes)
+  for (const route of routes.filter((route) => route !== "shuttle-reset"))
     assert.ok(
       sitemap.includes(`<loc>${origin}/${route ? `${route}/` : ""}</loc>`),
       route,
     );
-  assert.doesNotMatch(sitemap, /\/404/);
+  assert.doesNotMatch(sitemap, /\/404|\/shuttle-reset/);
 });
 
 const email =

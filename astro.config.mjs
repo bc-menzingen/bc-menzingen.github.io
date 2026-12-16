@@ -25,7 +25,12 @@ export default defineConfig({
   },
   image: { layout: "constrained", responsiveStyles: true },
   integrations: [
-    sitemap({ filter: (page) => !new URL(page).pathname.startsWith("/404") }),
+    sitemap({
+      filter: (page) => {
+        const path = new URL(page).pathname;
+        return !path.startsWith("/404") && path !== "/shuttle-reset/";
+      },
+    }),
   ],
   // Archive pages and the empty event pages of the WordPress site.
   redirects: {

@@ -1,0 +1,90 @@
+---
+import { getEntry, render } from "astro:content";
+import Site from "../layouts/Site.astro";
+import { gameFeatures } from "../game/features";
+import { socketUrl } from "../game/socket";
+
+const page = (await getEntry("pages", "shuttle-reset"))!;
+const { Content } = await render(page);
+const labels = page.data.reset!;
+const socket = gameFeatures(import.meta.env.PUBLIC_GAME_FEATURES).clicks
+  ? socketUrl(import.meta.env.PUBLIC_GAME_SOCKET)
+  : undefined;
+const endpoint = socket && new URL("/shuttles/reset", socket.origin);
+if (endpoint)
+  endpoint.protocol = socket?.protocol === "wss:" ? "https:" : "http:";
+---
+
+<Site {...page.data} noindex badminton={false}>
+  <h1 class="entry-title">{page.data.title}</h1>
+  <div class="prose">
+    <Content />
+    <form id="shuttle-reset" method="post" data-endpoint={endpoint?.href}>
+      <label for="reset-password">{labels.password}</label>
+      <input
+        id="reset-password"
+        type="password"
+        autocomplete="current-password"
+        required
+        disabled
+      />
+      <button type="submit" disabled>
+        {labels.submit}
+      </button>
+      <p
+        role="status"
+        data-checking={labels.checking}
+        data-success={labels.success}
+        data-incorrect={labels.incorrect}
+        data-limited={labels.limited}
+        data-error={labels.error}
+        data-unavailable={labels.unavailable}
+      >
+        {!endpoint && labels.unavailable}
+      </p>
+    </form>
+    {endpoint && <noscript>{labels.noscript}</noscript>}
+  </div>
+</Site>
+
+<script>
+  const form = document.querySelector<HTMLFormElement>("#shuttle-reset")!;
+  const endpoint = form.dataset.endpoint;
+  const password = form.querySelector("input")!;
+  const button = form.querySelector("button")!;
+  const status = form.querySelector("p")!;
+  const labels = status.dataset;
+
+  if (endpoint) {
+    password.disabled = button.disabled = false;
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (button.disabled) return;
+      button.disabled = true;
+      status.textContent = labels.checking!;
+      try {
+        const response = await fetch(endpoint, {
+          method: "POST",
+          body: password.value,
+          credentials: "omit",
+          redirect: "error",
+          referrerPolicy: "no-referrer",
+          signal: AbortSignal.timeout(15000),
+        });
+        const messages: Record<number, string> = {
+          204: labels.success!,
+          401: labels.incorrect!,
+          429: labels.limited!,
+          503: labels.unavailable!,
+        };
+        status.textContent = messages[response.status] ?? labels.error!;
+        if (response.status === 401) password.focus();
+      } catch {
+        status.textContent = labels.error!;
+      } finally {
+        password.value = "";
+        button.disabled = false;
+      }
+    });
+  }
+</script>

@@ -47,6 +47,30 @@ not a bot that runs a real browser and completes the dialog.
 `mise run test` fails if an email address or phone number is in the repository or, in plain
 text, in the build.
 
+## Reset shared shuttles
+
+Open `/shuttle-reset/` and enter the reset password to remove the current shuttles
+for everyone. The page is unlisted. New clicks still drop shuttles.
+
+In **Settings → Secrets and variables → Actions**, configure the following for
+the badminton Worker in the `bcmenzingen` Cloudflare account.
+
+| Kind | Name | Value |
+| --- | --- | --- |
+| Secret | `SHUTTLE_RESET_PASSWORD` | A long, unique password from a password manager |
+| Secret | `CLOUDFLARE_API_TOKEN` | A token scoped to deploy Workers in `bcmenzingen` only |
+| Variable | `CLOUDFLARE_ACCOUNT_ID` | The account ID of `bcmenzingen` |
+| Variable | `PUBLIC_GAME_SOCKET` | `wss://bc-menzingen-badminton.bc-menzingen-website.workers.dev` |
+| Variable | `PUBLIC_GAME_FEATURES` | Include `shuttle-clicks` |
+
+Push to `main` or run **Build and deploy** on `main` after changing the password.
+The Worker job sends the password to Cloudflare as a Worker secret before
+GitHub Pages publishes the site. The static site build never receives it.
+Keep the Cloudflare credentials configured when
+removing the password and run the workflow again to disable resets.
+See [shared shuttles](docs/architecture/README.md#resetting-shared-shuttles)
+for local testing.
+
 ## Migration notes
 
 - The page texts are those of the newest working capture of each page (September 2023 to

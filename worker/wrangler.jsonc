@@ -2,6 +2,13 @@
   "name": "bc-menzingen-badminton",
   "main": "index.js",
   "compatibility_date": "2026-11-01",
+  "ratelimits": [
+    {
+      "name": "RESET_LIMIT",
+      "namespace_id": "8371",
+      "simple": { "limit": 5, "period": 60 },
+    },
+  ],
   "durable_objects": {
     "bindings": [
       { "name": "COURT", "class_name": "Court" },

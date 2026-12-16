@@ -39,9 +39,36 @@ jobs:
         with:
           path: dist
 
-  deploy:
+  deploy-worker:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@d5574b52816a478f9d4e6529a3f6ff17a8a36785 # v5.2.8
+      - name: Deploy badminton Worker with its reset password
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          SHUTTLE_RESET_PASSWORD: ${{ secrets.SHUTTLE_RESET_PASSWORD }}
+        run: |
+          if [[ -z "$CLOUDFLARE_API_TOKEN" && -z "$SHUTTLE_RESET_PASSWORD" ]]; then
+            echo "Skipping optional Worker deployment."
+            exit 0
+          fi
+          : "${CLOUDFLARE_ACCOUNT_ID:?Set the Cloudflare account ID variable}"
+          : "${CLOUDFLARE_API_TOKEN:?Set the Cloudflare API token secret}"
+          secrets=$(mktemp --suffix=.json)
+          trap 'rm -f "$secrets"' EXIT
+          node -e 'const { SHUTTLE_RESET_PASSWORD } = process.env; process.stdout.write(JSON.stringify({ SHUTTLE_RESET_PASSWORD }))' > "$secrets"
+          unset SHUTTLE_RESET_PASSWORD
+          npx --yes wrangler@4.173.1 deploy --config worker/wrangler.jsonc --secrets-file "$secrets"
+
+  deploy:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: deploy-worker
     runs-on: ubuntu-24.04
     permissions:
       pages: write
