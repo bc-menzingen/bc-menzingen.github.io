@@ -9,3 +9,6 @@ dist/
 
 # Local-only source material; contains personal contact details.
 archive/
+
+# Local Cloudflare Worker state
+.wrangler/

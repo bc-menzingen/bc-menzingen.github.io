@@ -1,0 +1,10 @@
+{
+  "name": "bc-menzingen-badminton",
+  "main": "index.js",
+  "compatibility_date": "2026-11-01",
+  "durable_objects": {
+    "bindings": [{ "name": "COURT", "class_name": "Court" }],
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Court"] }],
+  "vars": { "SITE_ORIGIN": "https://bcmenzingen.ch" },
+}
