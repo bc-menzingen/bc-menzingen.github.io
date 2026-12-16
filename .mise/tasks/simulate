@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+#MISE description="Run the local badminton computer league and calibrate Elo"
+set -euo pipefail
+node scripts/simulate.mjs "$@"
