@@ -2,7 +2,7 @@
 tags: [adr]
 status: accepted
 date: 2026-11-24
-amended-by: [0004-serve-the-site-at-bcmenzingen-ch.md]
+amended-by: [0004-serve-the-site-at-bcmenzingen-ch.md, 0005-keep-live-badminton-optional.md]
 sources:
   - package.json
   - astro.config.mjs
@@ -15,6 +15,9 @@ sources:
 
 > Amended by [ADR 0004](0004-serve-the-site-at-bcmenzingen-ch.md): the domain is registered
 > again, and the site is served there instead of at the github.io address.
+>
+> [ADR 0005](0005-keep-live-badminton-optional.md) allows a separate game service
+> only for visitors who choose to play on a build configured for live matches.
 
 ## Context
 
