@@ -4,7 +4,23 @@ import { glob } from "astro/loaders";
 
 const pages = defineCollection({
   loader: glob({ pattern: "*.md", base: "./src/content/pages" }),
-  schema: z.object({ title: z.string(), description: z.string() }),
+  schema: z.object({
+    title: z.string(),
+    description: z.string(),
+    reset: z
+      .object({
+        password: z.string(),
+        submit: z.string(),
+        checking: z.string(),
+        success: z.string(),
+        incorrect: z.string(),
+        limited: z.string(),
+        error: z.string(),
+        unavailable: z.string(),
+        noscript: z.string(),
+      })
+      .optional(),
+  }),
 });
 const news = defineCollection({
   loader: glob({ pattern: "*.md", base: "./src/content/news" }),

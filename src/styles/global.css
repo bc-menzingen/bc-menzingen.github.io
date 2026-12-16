@@ -282,6 +282,35 @@ footer .site-info {
   }
 }
 
+#shuttle-reset {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+}
+#shuttle-reset input {
+  width: min(100%, 20em);
+  min-width: 0;
+  padding: 6px 10px;
+  border: 1px solid #888;
+  font: inherit;
+}
+#shuttle-reset button {
+  margin: 10px 0;
+  padding: 8px 16px;
+  border: 0;
+  background: var(--blue);
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+#shuttle-reset button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+#shuttle-reset [role="status"] {
+  min-height: 1.8em;
+}
+
 .contact-links {
   display: flex;
   flex-direction: column;

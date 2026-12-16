@@ -16,6 +16,11 @@ export class ShuttleBoard {
     return { snapshot: [...this.birds.values()] };
   }
 
+  reset() {
+    this.sql.exec("DELETE FROM shuttles");
+    this.birds.clear();
+  }
+
   apply(data) {
     const change = readChange(data);
     if (!change) return;

@@ -2,7 +2,7 @@
 tags: [adr]
 status: accepted
 date: 2026-11-24
-amended-by: [0004-serve-the-site-at-bcmenzingen-ch.md, 0005-keep-live-badminton-optional.md, 0008-share-shuttles-across-visitors.md]
+amended-by: [0004-serve-the-site-at-bcmenzingen-ch.md, 0005-keep-live-badminton-optional.md, 0008-share-shuttles-across-visitors.md, 0009-authorize-shuttle-resets-in-the-worker.md]
 sources:
   - package.json
   - astro.config.mjs
@@ -21,6 +21,9 @@ sources:
 >
 > [ADR 0008](0008-share-shuttles-across-visitors.md) allows all visitors to share drops
 > and hits on builds configured with the game endpoint and shuttle clicks.
+>
+> [ADR 0009](0009-authorize-shuttle-resets-in-the-worker.md) allows a single unlisted
+> form to request a password-protected reset from the game Worker.
 
 ## Context
 

@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
+import { timingSafeEqual } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import { ShuttleBoard } from "../worker/shuttles.js";
+import { resetShuttles } from "../worker/reset.js";
 import { shuttleLimit, readChange } from "../src/game/shuttles.ts";
 
 function storage(t) {
@@ -63,6 +65,60 @@ test("a full board evicts the oldest shuttle, including after hibernation", (t) 
   ]);
 });
 
+test("only the correct reset password clears the board across hibernation", async (t) => {
+  // Workers exposes this Node crypto operation as a Web Crypto extension.
+  crypto.subtle.timingSafeEqual = timingSafeEqual;
+  t.after(() => delete crypto.subtle.timingSafeEqual);
+  const sql = storage(t);
+  const board = new ShuttleBoard(sql, false);
+  const drops = [shuttle(), shuttle()];
+  for (const drop of drops) board.apply(JSON.stringify({ drop }));
+  const env = {
+    SITE_ORIGIN: "https://bcmenzingen.ch",
+    SHUTTLE_RESET_PASSWORD: "prüfen",
+    RESET_LIMIT: { limit: () => ({ success: true }) },
+    SHUTTLES: { idFromName: (name) => name, get: () => board },
+  };
+  const submit = (body, overrides) =>
+    resetShuttles(
+      new Request("https://worker.test/shuttles/reset", {
+        method: "POST",
+        headers: { "Content-Length": Buffer.byteLength(body) },
+        body,
+      }),
+      { ...env, ...overrides },
+    );
+  const password = env.SHUTTLE_RESET_PASSWORD;
+  const get = await resetShuttles(
+    new Request("https://worker.test/shuttles/reset"),
+    env,
+  );
+  assert.equal(get.status, 405);
+  assert.equal(
+    (await submit(password, { SHUTTLE_RESET_PASSWORD: "" })).status,
+    503,
+  );
+  assert.equal((await submit("")).status, 400);
+  assert.equal((await submit("x".repeat(4097))).status, 400);
+  assert.equal((await submit("Prüfen")).status, 401);
+  assert.equal((await submit("incorrect")).status, 401);
+  const limited = await submit(password, {
+    RESET_LIMIT: { limit: () => ({ success: false }) },
+  });
+  assert.equal(limited.status, 429);
+  assert.deepEqual(board.snapshot(), { snapshot: drops });
+  const response = await submit(password);
+  assert.equal(response.status, 204);
+  assert.equal(
+    response.headers.get("Access-Control-Allow-Origin"),
+    env.SITE_ORIGIN,
+  );
+  assert.deepEqual(board.snapshot(), { snapshot: [] });
+  assert.deepEqual(new ShuttleBoard(sql, false).snapshot(), { snapshot: [] });
+  assert.equal((await submit(password)).status, 204);
+  assert.ok(board.apply(JSON.stringify({ drop: drops[0] })));
+});
+
 test("invalid drops and hits cannot be relayed", () => {
   const drop = shuttle();
   const hit = { id: drop.id, ux: 1, uy: 0, power: 1 };
@@ -79,6 +135,7 @@ test("invalid drops and hits cannot be relayed", () => {
     JSON.stringify({ hit: { ...hit, ux: 0 } }),
     JSON.stringify({ hit: { ...hit, power: 1.1 } }),
     JSON.stringify({ remove: drop.id }),
+    JSON.stringify({ reset: true }),
     JSON.stringify({ snapshot: [drop] }),
   ])
     assert.equal(readChange(input), undefined);

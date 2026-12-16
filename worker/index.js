@@ -3,6 +3,7 @@ import { advance, hit, moveTo, newMatch } from "../src/game/match.ts";
 import { validId, playerName } from "../src/game/rating.ts";
 import { Standings } from "./standings.js";
 import { ShuttleBoard } from "./shuttles.js";
+import { resetShuttles } from "./reset.js";
 import { shuttleLimit } from "../src/game/shuttles.ts";
 import { gameFeatures } from "../src/game/features.ts";
 
@@ -10,10 +11,12 @@ export default {
   fetch(request, env) {
     if (request.headers.get("Origin") !== env.SITE_ORIGIN)
       return new Response(null, { status: 403 });
-    if (request.headers.get("Upgrade") !== "websocket")
-      return new Response(null, { status: 426 });
     const features = gameFeatures(env.PUBLIC_GAME_FEATURES);
     const path = new URL(request.url).pathname;
+    if (path === "/shuttles/reset" && features.clicks)
+      return resetShuttles(request, env);
+    if (request.headers.get("Upgrade") !== "websocket")
+      return new Response(null, { status: 426 });
     const service =
       path === "/shuttles" && features.clicks
         ? env.SHUTTLES
@@ -38,6 +41,13 @@ export class Shuttles extends DurableObject {
     this.ctx.acceptWebSocket(socket);
     socket.send(JSON.stringify(this.board.snapshot()));
     return new Response(null, { status: 101, webSocket: client });
+  }
+
+  reset() {
+    this.board.reset();
+    const message = JSON.stringify(this.board.snapshot());
+    for (const peer of this.ctx.getWebSockets())
+      if (peer.readyState === 1) peer.send(message);
   }
 
   webSocketMessage(socket, data) {

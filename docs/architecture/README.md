@@ -14,7 +14,7 @@ Markdown files with YAML frontmatter, validated by `src/content.config.ts`:
 
 | Path | Contents |
 | --- | --- |
-| `src/content/pages/` | One file per page; the file name is the URL. `startseite`, `news`, and `404` have their own template |
+| `src/content/pages/` | One file per page. The file name is the URL. `startseite`, `news`, `404`, and `shuttle-reset` have their own template |
 | `src/content/news/` | One file per news post, with `title` and `date`; the file name is the URL |
 | `src/content/shared/site.md` | Navigation, training times, sponsors, and interface labels |
 | `src/assets/` | Images, scaled and converted to WebP at build time |
@@ -42,12 +42,13 @@ and drops down on hover or focus otherwise.
 ## Badminton
 
 When shuttle clicks are enabled, [Badminton.astro](../../src/components/Badminton.astro)
-adds an initially hidden overlay to every page. Without JavaScript it stays hidden.
+adds an initially hidden overlay to every page except the reset form.
+Without JavaScript it stays hidden.
 The default build omits the overlay and opens no game connections.
 See [ADR 0005](decisions/0005-keep-live-badminton-optional.md).
 
 - [Practice](../../src/game/practice.ts) leaves a shuttle at each click or tap.
-  With a game endpoint configured, visitors on every page share the same
+  With a game endpoint configured, visitors on all game-enabled pages share the same
   shuttles. Without one, shuttles stay in the tab.
   Pick up the racket to drag through shuttles. Each stroke that hits one or more
   counts once. A fast swipe through the center launches a shuttle faster than
@@ -142,7 +143,7 @@ PUBLIC_GAME_FEATURES=shuttle-clicks,racket,computer-game,multiplayer-game
 
 ### Shared shuttles
 
-With `shuttle-clicks` and `PUBLIC_GAME_SOCKET`, every page connects to
+With `shuttle-clicks` and `PUBLIC_GAME_SOCKET`, every page with the overlay connects to
 `/shuttles` on the Worker, including when `multiplayer-game` is disabled.
 The [shuttle board](../../worker/shuttles.js) keeps up to 40 unhit shuttles
 across visits. Each [connection](../../src/game/socket.ts) starts with the
@@ -154,6 +155,28 @@ Cloudflare receives connection metadata on page load. Other visitors can
 see drops from ordinary clicks, including navigation. The shuttle messages
 omit player IDs, page URLs and clicked elements. See
 [ADR 0008](decisions/0008-share-shuttles-across-visitors.md).
+
+### Resetting shared shuttles
+
+The [reset form](../../src/pages/shuttle-reset.astro) at `/shuttle-reset/` has
+no navigation link, sitemap entry or game overlay. It requests `noindex`.
+The form is disabled without a shared board. It posts the password in the
+request body to `/shuttles/reset` over HTTPS on the configured Worker host
+(HTTP only for local testing on `127.0.0.1`).
+
+The [Worker](../../worker/index.js) checks the site origin and feature flag.
+The [reset handler](../../worker/reset.js) limits attempts by IP to about
+five per minute per Cloudflare location and checks the Worker secret.
+Success clears SQLite and memory, then sends an empty snapshot to all
+connected pages. Disconnected pages catch up on reconnect. Training progress,
+matches, standings and tab-only shuttles are independent of the shared board.
+See [ADR 0009](decisions/0009-authorize-shuttle-resets-in-the-worker.md).
+
+For a local check, add `--var SHUTTLE_RESET_PASSWORD:dummy-reset` to the
+[local Wrangler command](#optional-live-matches) below. Drop shuttles and
+open `http://127.0.0.1:4322/shuttle-reset/` in a third tab. A wrong password
+should leave both pages unchanged. Enter `dummy-reset` and check that both
+pages clear immediately, stay empty on reload and still accept new clicks.
 
 ### Player profiles and Elo
 
@@ -230,9 +253,18 @@ default build to check that badminton stays off, build with
 `PUBLIC_GAME_FEATURES=shuttle-clicks` to check the first release, or rebuild with
 `PUBLIC_GAME_FEATURES=shuttle-clicks,racket,computer-game` to check training.
 
-To share shuttles, deploy the Worker separately from GitHub Pages with
-`npx wrangler@4.173.1 deploy --config worker/wrangler.jsonc` from a Cloudflare
-account. The [Worker configuration](../../worker/wrangler.jsonc) allows the production
+To share shuttles, [configure the deployment](../../README.md#reset-shared-shuttles)
+in GitHub Actions. Keep the account ID, token and public endpoint together
+on the `bcmenzingen` account. If you need to deploy manually, explicitly
+select the same account as the workflow from the repository root.
+
+```sh
+account=$(gh variable get CLOUDFLARE_ACCOUNT_ID) &&
+  CLOUDFLARE_ACCOUNT_ID="${account:?Missing account ID}" \
+    npx wrangler@4.173.1 deploy --config worker/wrangler.jsonc
+```
+
+The [Worker configuration](../../worker/wrangler.jsonc) allows the production
 site origin. Set the GitHub Actions repository variable `PUBLIC_GAME_SOCKET` to the
 public Worker URL using `wss://`, include `shuttle-clicks` in
 `PUBLIC_GAME_FEATURES` and rebuild Pages. Keep credentials out of the URL.
@@ -262,6 +294,7 @@ and, in plain text, in the build. It checks neither image metadata nor Git histo
 | `/` | `src/pages/index.astro` |
 | `/ueber-uns/`, `/vorstand/`, `/kontakt/` | `src/pages/[slug].astro` |
 | `/news/` | `src/pages/news.astro`, not linked in the navigation |
+| `/shuttle-reset/` | `src/pages/shuttle-reset.astro`, unlisted administration page |
 | `/<post>/` | `src/pages/[post].astro` |
 | `/404.html` | `src/pages/404.astro` |
 | `/category/allgemein/`, `/author/kevin/`, `/anlaesse/`, `/events/` | redirects to `/news/` in `astro.config.mjs` |
@@ -276,3 +309,11 @@ domain changes, change `site` in `astro.config.mjs` and `origin` in `tests/site.
 [deploy.yml](../../.github/workflows/deploy.yml) runs `mise run check` on every pull request
 and push to `main`, and publishes `dist/` from `main`. The domain is set in the Pages settings
 of the repository, and its DNS zone is at Infomaniak.
+
+After the checks on `main`, a separate job deploys the Worker with the
+[GitHub Actions settings](../../README.md#reset-shared-shuttles). GitHub
+Pages waits for that job to succeed. The job skips
+deployment when both the token and the password are absent. The job passes
+the password to Wrangler in a temporary JSON secrets file outside the site,
+including an empty value to disable resets when the password is removed.
+Removing the deployment credentials leaves the deployed Worker unchanged.
