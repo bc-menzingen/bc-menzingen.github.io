@@ -19,7 +19,7 @@ async (page) => {
         assert(await page.locator('#shuttle-reset input').isDisabled(), 'The reset form needs a shared board');
         assert(await page.locator('#shuttle-reset button').isDisabled(), 'Reset must be disabled without the Worker');
       }
-      for (const image of await page.locator('img').all()) {
+      for (const image of await page.locator('img:not(.court-background)').all()) {
         await image.scrollIntoViewIfNeeded();
         await page.waitForFunction((element) => element.complete && element.naturalWidth > 0, await image.elementHandle());
       }
@@ -161,6 +161,13 @@ async (page) => {
   }
   await robot.click();
   assert(await page.locator('#court').isVisible(), 'Computer match must open');
+  const background = page.locator('#court .court-background');
+  await background.evaluate((image) => image.decode());
+  const scenery = await background.boundingBox();
+  const arena = await page.locator('#court .arena').boundingBox();
+  assert(scenery && arena && ['x', 'y', 'width', 'height'].every((key) =>
+    Math.abs(scenery[key] - arena[key]) < 1
+  ), 'The Menzingen hills must cover the court background');
   const linesVisible = await page.locator('#court-lines').evaluate((lines) => {
     const box = lines.getBBox();
     const view = lines.ownerSVGElement.viewBox.baseVal;

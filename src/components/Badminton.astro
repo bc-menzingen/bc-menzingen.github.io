@@ -1,4 +1,5 @@
 ---
+import hills from "../assets/menzingen.webp";
 import { floor, net } from "../game/match";
 import { far, near, markings, outAreas, project, surface } from "../game/lines";
 
@@ -149,6 +150,7 @@ const frontTape = near - (floor - net);
     <button class="leave" aria-label="Spiel beenden">
       ×
     </button>
+    <img class="court-background" src={hills.src} loading="lazy" alt="" />
     <svg class="arena" viewBox="-80 -38 1160 649.6" aria-hidden="true">
       <defs>
         <linearGradient id="ground" x2="0" y2="1">

@@ -58,6 +58,7 @@ See [ADR 0005](decisions/0005-keep-live-badminton-optional.md).
   Take the racket again or press Escape to resume normal touch scrolling.
 - [Court](../../src/game/court.ts) opens a modal match over a local
   [illustration of the Menzingen hills](../../src/assets/menzingen.webp).
+  The browser loads the illustration lazily as an image behind the SVG court.
   Tap or click on your half
   to move. Swipe right for a forehand or left for a backhand. Swipe up for a clear,
   down fast on a high shuttle for a smash, gently for a drop or net shot, and flat
