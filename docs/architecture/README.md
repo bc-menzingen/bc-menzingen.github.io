@@ -109,8 +109,14 @@ net or floor ends the rally.
 
 ### Feature switches
 
-Set `PUBLIC_GAME_FEATURES` in the local `.env` or as a GitHub Actions repository
-variable. Restart development or rebuild Pages to apply the change. The
+For local development, `mise run dev` enables all four features. Pass
+`--features shuttle-clicks,racket,computer-game` to omit matchmaking or
+`--features none` to disable the game. The task sets the same features on
+Astro and the [local Worker](#optional-live-matches).
+
+For builds and standalone `npm run dev`, set `PUBLIC_GAME_FEATURES` in the local
+`.env` or as a GitHub Actions repository variable. Restart development or
+rebuild Pages to apply the change. The
 [feature list](../../src/game/features.ts) enables only the tags you list, subject
 to their prerequisites. Leave the variable unset or blank, or use `none`, to
 disable everything even when `PUBLIC_GAME_SOCKET` is configured.
@@ -172,9 +178,8 @@ connected pages. Disconnected pages catch up on reconnect. Training progress,
 matches, standings and tab-only shuttles are independent of the shared board.
 See [ADR 0009](decisions/0009-authorize-shuttle-resets-in-the-worker.md).
 
-For a local check, add `--var SHUTTLE_RESET_PASSWORD:dummy-reset` to the
-[local Wrangler command](#optional-live-matches) below. Drop shuttles and
-open `http://127.0.0.1:4322/shuttle-reset/` in a third tab. A wrong password
+For a local check, run `mise run dev`. Drop shuttles and
+open `http://localhost:4321/shuttle-reset/` in a third tab. A wrong password
 should leave both pages unchanged. Enter `dummy-reset` and check that both
 pages clear immediately, stay empty on reload and still accept new clicks.
 
@@ -231,16 +236,13 @@ matches. See [ADR 0007](decisions/0007-calibrate-computer-opponents-locally.md).
 
 ### Optional live matches
 
-For local testing run these commands from the repository root in separate terminals.
+Run `mise run dev` from the repository root. The [dev task](../../.mise/tasks/dev)
+starts Astro and runs Wrangler locally on `ws://127.0.0.1:8787`. It overrides
+`PUBLIC_GAME_FEATURES` and `PUBLIC_GAME_SOCKET` for development only.
+Use the exact site origin because the Worker checks it. To choose a different
+port, run `mise run dev --port 4322`. Ctrl+C stops both servers.
 
-```sh
-npx wrangler@4.173.1 dev --config worker/wrangler.jsonc --local --var SITE_ORIGIN:http://127.0.0.1:4322 \
-  --var PUBLIC_GAME_FEATURES:shuttle-clicks,racket,computer-game,multiplayer-game --port 8787
-PUBLIC_GAME_FEATURES=shuttle-clicks,racket,computer-game,multiplayer-game \
-  PUBLIC_GAME_SOCKET=ws://127.0.0.1:8787 mise run dev --host 127.0.0.1 --port 4322
-```
-
-Open `http://127.0.0.1:4322` in two browser profiles on different pages.
+With the default settings, open `http://localhost:4321` in two browser profiles on different pages.
 Drop a shuttle in the first and reload the second. Both should show the
 same shuttle. Hit it in the second and check that both see the flight.
 Only the second should gain a swing. Put the racket away.

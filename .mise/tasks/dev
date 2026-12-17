@@ -1,5 +1,42 @@
 #!/usr/bin/env bash
-#MISE description="Start the Astro dev server with live reload on http://localhost:4321"
+#MISE description="Start Astro and the local badminton Worker"
+#USAGE flag "--features <features>" help="Comma-separated game features or none" default="shuttle-clicks,racket,computer-game,multiplayer-game"
+#USAGE flag "--port <port>" help="Astro port" default="4321"
+#USAGE arg "[args]..." help="Additional Astro dev arguments"
 set -euo pipefail
-# Extra arguments go to Astro, e.g. `mise run dev --host`.
-npm run dev -- "$@"
+declare -x usage_features usage_port
+
+# Forward Astro options and match the Worker's allowed origin to the site.
+host=localhost
+astro_args=()
+while (($#)); do
+  case "$1" in
+    --features) shift 2; continue ;;
+    --features=*) shift; continue ;;
+    --host)
+      if [[ -n ${2:-} && $2 != -* ]]; then host=$2; fi
+      ;;
+    --host=*) host=${1#*=} ;;
+  esac
+  astro_args+=("$1")
+  shift
+done
+if [[ $host == 0.0.0.0 ]]; then host=localhost; fi
+
+# Give each server its own process group so shutdown includes npm's children.
+set -m
+
+npx --yes wrangler@4.173.1 dev --config worker/wrangler.jsonc --local --ip 127.0.0.1 --port 8787 \
+  --var "SITE_ORIGIN:http://$host:$usage_port" \
+  --var "PUBLIC_GAME_FEATURES:$usage_features" \
+  --var SHUTTLE_RESET_PASSWORD:dummy-reset </dev/null &
+worker=$!
+
+ASTRO_DEV_BACKGROUND=0 PUBLIC_GAME_FEATURES="$usage_features" PUBLIC_GAME_SOCKET=ws://127.0.0.1:8787 \
+  npm run dev -- "${astro_args[@]}" </dev/null &
+site=$!
+
+trap 'kill -- -"$worker" -"$site" 2>/dev/null || true; wait' EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+wait -n

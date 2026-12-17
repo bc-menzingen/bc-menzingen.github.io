@@ -38,11 +38,14 @@ Install [mise](https://mise.jdx.dev), then run from the repository root:
 mise install            # Node.js as pinned in .mise/config.toml
 mise run install        # npm ci: dependencies exactly as in package-lock.json
 cp .env.example .env    # dummy contact details
-mise run dev            # http://localhost:4321 with live reload
+mise run dev            # Astro at http://localhost:4321 and the local Worker on port 8787
 ```
 
-`mise tasks` lists every task; those for the site wrap an npm script in
-[package.json](package.json), so mise stays optional. Keep dependency and Node.js changes
+Development enables all game features by default. Pass `--features` with a
+[comma-separated list](docs/architecture/README.md#feature-switches) or `none`.
+Use `npm run dev` for Astro alone with the settings from `.env`.
+
+`mise tasks` lists every task. Keep dependency and Node.js changes
 deliberate, update `package.json` and `package-lock.json` together, and explain such changes
 in the pull request. To use Claude Code, run `mise run agents:init-claude` once to link
 `CLAUDE.md` to `AGENTS.md`.
