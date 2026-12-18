@@ -2,6 +2,7 @@
 import { getCollection, render, type CollectionEntry } from "astro:content";
 import Site from "../layouts/Site.astro";
 import ContactReveal from "../components/ContactReveal.astro";
+import GamePrivacy from "../components/GamePrivacy.astro";
 export async function getStaticPaths() {
   const ownRoute = ["startseite", "news", "404", "shuttle-reset"];
   return (await getCollection("pages", ({ id }) => !ownRoute.includes(id))).map(
@@ -15,10 +16,11 @@ const { page } = Astro.props;
 const { Content } = await render(page);
 ---
 
-<Site {...page.data}>
+<Site {...page.data} badminton={page.id !== "impressum"}>
   <h1 class="entry-title">{page.data.title}</h1>
   <div class="prose">
     <Content />
     {page.id === "kontakt" && <ContactReveal />}
+    {page.id === "impressum" && <GamePrivacy />}
   </div>
 </Site>

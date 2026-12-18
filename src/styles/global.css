@@ -271,10 +271,34 @@ footer {
   width: 150px;
 }
 footer .site-info {
-  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 24px;
   padding: 22px;
   background: #222;
   text-align: center;
+}
+.site-info a {
+  color: #fff;
+}
+.drop-preference label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: fit-content;
+  padding: 10px 14px;
+  background: #f7f7f7;
+  color: var(--blue);
+  font-weight: bold;
+  cursor: pointer;
+}
+.drop-preference input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--blue);
 }
 @media (min-width: 800px) {
   .widgets {
@@ -480,14 +504,22 @@ body.practicing img {
   justify-items: center;
   align-items: center;
 }
-.arena {
+.arena,
+.court-background {
+  grid-area: 2 / 1;
   width: min(100%, (100dvh - 155px) * 1.7857, 1100px);
-  background:
-    linear-gradient(#0b235622, #061c363d),
-    #245a82 url("../assets/menzingen.webp") center top / 100% auto no-repeat;
   border-radius: 10px;
-  box-shadow: 0 6px 28px #0003;
   pointer-events: none;
+}
+.court-background {
+  aspect-ratio: 1160 / 649.6;
+  object-fit: contain;
+  object-position: top;
+  background: #245a82;
+}
+.arena {
+  background: linear-gradient(#0b235622, #061c363d);
+  box-shadow: 0 6px 28px #0003;
 }
 .scoreboard {
   display: grid;
@@ -547,7 +579,8 @@ body.practicing img {
   font-size: 40px;
 }
 @media (max-height: 480px) {
-  .arena {
+  .arena,
+  .court-background {
     width: min(100%, (100dvh - 106px) * 1.7857);
   }
   .scoreboard,

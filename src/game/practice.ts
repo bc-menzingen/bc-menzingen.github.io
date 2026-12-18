@@ -1,9 +1,15 @@
 import { createCourt } from "./court";
+import { dropsEnabled } from "./dropPreference";
 import { gameFeatures } from "./features";
 import { createProfile } from "./profile";
 import type { Point } from "./match";
 import { shareShuttles } from "./socket";
-import type { Shuttle, Update } from "./shuttles";
+import {
+  bandColors,
+  pickBandColor,
+  type Shuttle,
+  type Update,
+} from "./shuttles";
 
 const root = document.querySelector<HTMLElement>("#badminton")!;
 const layer = root.querySelector<HTMLElement>("#shuttles")!;
@@ -20,6 +26,7 @@ const endpoint = features.multiplayer ? service : undefined;
 const games = features.computer || Boolean(endpoint);
 const profile = createProfile(root, features.computer, Boolean(endpoint));
 const birds = new Map<string, { svg: SVGSVGElement; shuttle: Shuttle }>();
+let color: string | undefined;
 let count = 0;
 let equipped = false;
 let drag:
@@ -56,6 +63,8 @@ function add(shuttle: Shuttle) {
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   svg.setAttribute("viewBox", "-49 -32 64 64");
   svg.innerHTML = '<use href="#shuttle"></use>';
+  if (bandColors.includes(shuttle.color))
+    svg.style.setProperty("--shuttle-band", shuttle.color);
   svg.style.left = x * 100 + "%";
   svg.style.top = y * 100 + "%";
   svg.style.transform = `rotate(${angle}rad)`;
@@ -142,9 +151,32 @@ function relative(value: number, size: number) {
   return share ? Math.round(ratio * 100) / 100 : ratio;
 }
 
+// Choose on the first drop, after the board has had a chance to arrive.
+function visitorColor() {
+  const key = "badminton-band-v1";
+  try {
+    const saved = localStorage.getItem(key);
+    if (saved && bandColors.includes(saved)) return saved;
+  } catch {
+    // The current page can still use one color without storage.
+  }
+  const chosen = pickBandColor(
+    [...birds.values()].map(({ shuttle }) => shuttle.color),
+  );
+  try {
+    localStorage.setItem(key, chosen);
+  } catch {
+    // Storage is optional.
+  }
+  return chosen;
+}
+
 function drop(e: MouseEvent) {
+  if (!dropsEnabled()) return;
+  color ??= visitorColor();
   const shuttle = {
     id: crypto.randomUUID(),
+    color,
     x: relative(e.clientX, layer.clientWidth),
     y: relative(e.clientY, layer.clientHeight),
     angle: Math.random() * 2 * Math.PI,
@@ -264,7 +296,7 @@ document.addEventListener("pointerdown", (e) => {
   const target = e.target as Element;
   if (
     !equipped ||
-    target.closest("button, dialog, .game-tools, .contact-links")
+    target.closest("button, dialog, .game-tools, .contact-links, .site-info")
   )
     return;
   target.setPointerCapture(e.pointerId);
@@ -306,7 +338,9 @@ document.addEventListener(
     if (
       !features.clicks ||
       !e.detail ||
-      (e.target as Element).closest("#badminton, dialog, .contact-links")
+      (e.target as Element).closest(
+        "#badminton, dialog, .contact-links, .site-info",
+      )
     )
       return;
     if (suppressClick) {

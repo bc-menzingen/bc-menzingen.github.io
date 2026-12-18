@@ -16,6 +16,16 @@ cp .env.example .env
 mise run dev    # http://localhost:4321
 ```
 
+This starts Astro and the local badminton Worker with all game features enabled.
+To keep shared shuttles and training but disable matchmaking, run
+
+```sh
+mise run dev --features shuttle-clicks,racket,computer-game
+```
+
+Use `--features none` to hide the game. See the [feature list](docs/architecture/README.md#feature-switches)
+for prerequisites. Ctrl+C stops both servers.
+
 ## Editing content
 
 All texts are Markdown files with YAML frontmatter; schemas are in `src/content.config.ts`.

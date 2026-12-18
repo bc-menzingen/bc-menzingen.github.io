@@ -35,6 +35,9 @@ labels:
   nav: Hauptnavigation
   published: Veröffentlicht am
   newsNav: Weitere News
+  legal: Impressum und Datenschutz
+  drops: Shuttles mit meinen Klicks platzieren
+  storageError: Dein Browser konnte die Einstellung nicht speichern. Die bisherige Auswahl gilt weiterhin.
 contact:
   showEmail: E-Mail anzeigen
   showPhone: Telefon anzeigen

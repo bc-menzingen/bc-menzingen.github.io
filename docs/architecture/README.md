@@ -33,6 +33,8 @@ across both directories, as both are published at `/<file name>/`. Add a page to
 | `src/layouts/Site.astro` | HTML shell, header, navigation, training times, and footer of every page |
 | `src/components/Post.astro` | A news post, on its own page and in the list |
 | `src/components/ContactReveal.astro` | Contact details on the Kontakt page |
+| `src/components/GamePreference.astro` | Checkbox for placing shuttles in the Impressum |
+| `src/components/GamePrivacy.astro` | Game disclosures for the enabled features on the Impressum page |
 | `src/styles/global.css` | All styles; colors and geometry follow the former theme |
 
 Scripts handle the menu, contact details and optional badminton game. Without
@@ -42,8 +44,15 @@ and drops down on hover or focus otherwise.
 ## Badminton
 
 When shuttle clicks are enabled, [Badminton.astro](../../src/components/Badminton.astro)
-adds an initially hidden overlay to every page except the reset form.
-Without JavaScript it stays hidden.
+adds an initially hidden overlay to every page except the reset form and
+[Impressum](../../src/content/pages/impressum.md). The footer links to the
+Impressum, where visitors can change their preference without opening a game connection.
+Without JavaScript the overlay and switch stay hidden.
+Unchecking “Shuttles mit meinen Klicks platzieren” saves `badminton-off` in
+local storage. [Practice checks the setting](../../src/game/dropPreference.ts)
+on each drop. It stops new drops from clicks and taps immediately, including
+with the racket equipped. The board stays connected and visible. Intentional
+swings and matches still work. See [ADR 0010](decisions/0010-give-visitors-control-over-shuttles.md).
 The default build omits the overlay and opens no game connections.
 See [ADR 0005](decisions/0005-keep-live-badminton-optional.md).
 
@@ -58,6 +67,7 @@ See [ADR 0005](decisions/0005-keep-live-badminton-optional.md).
   Take the racket again or press Escape to resume normal touch scrolling.
 - [Court](../../src/game/court.ts) opens a modal match over a local
   [illustration of the Menzingen hills](../../src/assets/menzingen.webp).
+  The browser loads the illustration lazily as an image behind the SVG court.
   Tap or click on your half
   to move. Swipe right for a forehand or left for a backhand. Swipe up for a clear,
   down fast on a high shuttle for a smash, gently for a drop or net shot, and flat
@@ -109,8 +119,14 @@ net or floor ends the rally.
 
 ### Feature switches
 
-Set `PUBLIC_GAME_FEATURES` in the local `.env` or as a GitHub Actions repository
-variable. Restart development or rebuild Pages to apply the change. The
+For local development, `mise run dev` enables all four features. Pass
+`--features shuttle-clicks,racket,computer-game` to omit matchmaking or
+`--features none` to disable the game. The task sets the same features on
+Astro and the [local Worker](#optional-live-matches).
+
+For builds and standalone `npm run dev`, set `PUBLIC_GAME_FEATURES` in the local
+`.env` or as a GitHub Actions repository variable. Restart development or
+rebuild Pages to apply the change. The
 [feature list](../../src/game/features.ts) enables only the tags you list, subject
 to their prerequisites. Leave the variable unset or blank, or use `none`, to
 disable everything even when `PUBLIC_GAME_SOCKET` is configured.
@@ -151,7 +167,13 @@ current set. Drops use whole viewport percentages so shuttles appear at
 corresponding positions on different screens. A hit sends the shuttle flying
 for everyone. Only the visitor swinging the racket earns progress.
 
-Cloudflare receives connection metadata on page load. Other visitors can
+On the first drop, the browser chooses a band color, preferring one missing
+from the visible board, and saves it in local storage under `badminton-band-v1`.
+The Worker validates the color against the shared palette and stores it with
+the shuttle. Older shuttles and the match shuttle retain the blue band.
+Colors can repeat. They can also help visitors group clicks across pages.
+
+Cloudflare receives connection metadata on page load when sharing is active. Other visitors can
 see drops from ordinary clicks, including navigation. The shuttle messages
 omit player IDs, page URLs and clicked elements. See
 [ADR 0008](decisions/0008-share-shuttles-across-visitors.md).
@@ -172,9 +194,8 @@ connected pages. Disconnected pages catch up on reconnect. Training progress,
 matches, standings and tab-only shuttles are independent of the shared board.
 See [ADR 0009](decisions/0009-authorize-shuttle-resets-in-the-worker.md).
 
-For a local check, add `--var SHUTTLE_RESET_PASSWORD:dummy-reset` to the
-[local Wrangler command](#optional-live-matches) below. Drop shuttles and
-open `http://127.0.0.1:4322/shuttle-reset/` in a third tab. A wrong password
+For a local check, run `mise run dev`. Drop shuttles and
+open `http://localhost:4321/shuttle-reset/` in a third tab. A wrong password
 should leave both pages unchanged. Enter `dummy-reset` and check that both
 pages clear immediately, stay empty on reload and still accept new clicks.
 
@@ -231,18 +252,17 @@ matches. See [ADR 0007](decisions/0007-calibrate-computer-opponents-locally.md).
 
 ### Optional live matches
 
-For local testing run these commands from the repository root in separate terminals.
+Run `mise run dev` from the repository root. The [dev task](../../.mise/tasks/dev)
+starts Astro and runs Wrangler locally on `ws://127.0.0.1:8787`. It overrides
+`PUBLIC_GAME_FEATURES` and `PUBLIC_GAME_SOCKET` for development only.
+Use the exact site origin because the Worker checks it. To choose a different
+port, run `mise run dev --port 4322`. Ctrl+C stops both servers.
 
-```sh
-npx wrangler@4.173.1 dev --config worker/wrangler.jsonc --local --var SITE_ORIGIN:http://127.0.0.1:4322 \
-  --var PUBLIC_GAME_FEATURES:shuttle-clicks,racket,computer-game,multiplayer-game --port 8787
-PUBLIC_GAME_FEATURES=shuttle-clicks,racket,computer-game,multiplayer-game \
-  PUBLIC_GAME_SOCKET=ws://127.0.0.1:8787 mise run dev --host 127.0.0.1 --port 4322
-```
-
-Open `http://127.0.0.1:4322` in two browser profiles on different pages.
+With the default settings, open `http://localhost:4321` in two browser profiles on different pages.
 Drop a shuttle in the first and reload the second. Both should show the
-same shuttle. Hit it in the second and check that both see the flight.
+same shuttle. Drop another in the second profile. Check that both profiles
+see the same colors after reloading, and that only the bands differ. Hit the
+first shuttle in the second profile and check that both see the flight.
 Only the second should gain a swing. Put the racket away.
 
 In the first profile, start a computer rally. Take the racket in the second. The current point should
@@ -293,6 +313,7 @@ and, in plain text, in the build. It checks neither image metadata nor Git histo
 | --- | --- |
 | `/` | `src/pages/index.astro` |
 | `/ueber-uns/`, `/vorstand/`, `/kontakt/` | `src/pages/[slug].astro` |
+| `/impressum/` | `src/pages/[slug].astro`, with the privacy notice and drop preference, without the game overlay |
 | `/news/` | `src/pages/news.astro`, not linked in the navigation |
 | `/shuttle-reset/` | `src/pages/shuttle-reset.astro`, unlisted administration page |
 | `/<post>/` | `src/pages/[post].astro` |

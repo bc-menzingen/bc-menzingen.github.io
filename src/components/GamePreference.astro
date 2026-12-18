@@ -1,0 +1,47 @@
+---
+import { getEntry } from "astro:content";
+const { labels } = (await getEntry("shared", "site"))!.data;
+---
+
+<p class="drop-preference" hidden>
+  <label>
+    <input type="checkbox" id="allow-drops" autocomplete="off" />
+    {labels.drops}
+  </label>
+  <span role="status" hidden>
+    {labels.storageError}
+  </span>
+</p>
+<noscript>Ohne JavaScript bleibt das Spiel ausgeschaltet.</noscript>
+
+<script>
+  import { dropPreferenceKey, dropsEnabled } from "../game/dropPreference";
+
+  const choice = document.querySelector<HTMLInputElement>("#allow-drops");
+  if (choice) {
+    const container = choice.closest("p")!;
+    const error = container.querySelector("span")!;
+    const sync = () => {
+      choice.checked = dropsEnabled();
+      error.hidden = true;
+    };
+    sync();
+    container.hidden = false;
+    choice.onchange = () => {
+      try {
+        if (choice.checked) localStorage.removeItem(dropPreferenceKey);
+        else localStorage.setItem(dropPreferenceKey, "1");
+        error.hidden = true;
+      } catch {
+        choice.checked = dropsEnabled();
+        error.hidden = false;
+      }
+    };
+    window.addEventListener("storage", (event) => {
+      if (!event.key || event.key === dropPreferenceKey) sync();
+    });
+    window.addEventListener("pageshow", (event) => {
+      if (event.persisted) sync();
+    });
+  }
+</script>

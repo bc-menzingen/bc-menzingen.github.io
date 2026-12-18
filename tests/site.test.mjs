@@ -20,6 +20,7 @@ const routes = [
   "ueber-uns",
   "vorstand",
   "kontakt",
+  "impressum",
   "news",
   "shuttle-reset",
   ...posts,
@@ -47,12 +48,29 @@ for (const route of routes) {
       ),
     );
     assert.match(html, /Dienstags: 20.15 – 22.00 Uhr/);
+    assert.match(html, /<footer[\s\S]*href="\/impressum\/"/);
+    if (route !== "impressum") assert.doesNotMatch(html, /id="allow-drops"/);
     assert.doesNotMatch(html, /wp-content|wpcf7|www\.bcmenzingen\.ch/);
     assert.doesNotMatch(html, /<a [^>]*href="\/shuttle-reset/);
     if (route !== "shuttle-reset") assert.doesNotMatch(html, /<form/);
     await assertLocalLinks(html);
   });
 }
+
+test("the privacy notice offers the drop preference without running the game", async () => {
+  const html = await page("impressum");
+  assert.match(html, /href="\/kontakt\/"/);
+  assert.match(html, /href="\/vorstand\/"/);
+  assert.match(html, /GitHub Pages/);
+  assert.match(html, /Cloudflare/);
+  const enabled = (await page("")).includes('id="badminton"');
+  assert.doesNotMatch(html, /id="badminton"|id="shuttles"/);
+  assert.match(html, /id="shuttles-und-spiel"/);
+  assert.equal(
+    /<main[\s\S]*id="allow-drops"[\s\S]*<\/main>/.test(html),
+    enabled,
+  );
+});
 
 test("the unlisted reset form cannot submit a password in the URL or drop shuttles", async () => {
   const html = await page("shuttle-reset");

@@ -4,7 +4,12 @@ import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import { ShuttleBoard } from "../worker/shuttles.js";
 import { resetShuttles } from "../worker/reset.js";
-import { shuttleLimit, readChange } from "../src/game/shuttles.ts";
+import {
+  bandColors,
+  pickBandColor,
+  shuttleLimit,
+  readChange,
+} from "../src/game/shuttles.ts";
 
 function storage(t) {
   const db = new DatabaseSync(":memory:");
@@ -18,8 +23,44 @@ function storage(t) {
 }
 
 function shuttle() {
-  return { id: crypto.randomUUID(), x: 0, y: 1, angle: Math.PI };
+  return {
+    id: crypto.randomUUID(),
+    x: 0,
+    y: 1,
+    angle: Math.PI,
+    color: bandColors[2],
+  };
 }
+
+test("new colors favor unused bands and reuse the palette on a busy board", () => {
+  assert.equal(pickBandColor(bandColors.slice(1)), bandColors[0]);
+  assert.ok(bandColors.includes(pickBandColor(bandColors)));
+});
+
+test("old rows and drops without a color keep the original blue band", (t) => {
+  const sql = storage(t);
+  sql.exec(
+    "CREATE TABLE shuttles (id TEXT PRIMARY KEY, x REAL, y REAL, angle REAL)",
+  );
+  const first = { ...shuttle(), color: bandColors[0] };
+  sql.exec(
+    "INSERT INTO shuttles VALUES (?, ?, ?, ?)",
+    first.id,
+    first.x,
+    first.y,
+    first.angle,
+  );
+  const board = new ShuttleBoard(sql, true);
+  const legacy = { ...shuttle(), color: undefined };
+  board.apply(JSON.stringify({ drop: legacy }));
+  const next = shuttle();
+  board.apply(JSON.stringify({ drop: next }));
+  assert.deepEqual(new ShuttleBoard(sql, true).snapshot().snapshot, [
+    first,
+    { ...legacy, color: "#1269cc" },
+    next,
+  ]);
+});
 
 test("a new visitor sees outstanding drops and only the first hit is shared", (t) => {
   const sql = storage(t);
@@ -132,6 +173,8 @@ test("invalid drops and hits cannot be relayed", () => {
     JSON.stringify({ drop: { ...drop, x: "0" } }),
     JSON.stringify({ drop: { ...drop, y: -0.1 } }),
     JSON.stringify({ drop: { ...drop, angle: 7 } }),
+    JSON.stringify({ drop: { ...drop, color: "url(#other)" } }),
+    JSON.stringify({ drop: { ...drop, color: null } }),
     JSON.stringify({ hit: { ...hit, ux: 0 } }),
     JSON.stringify({ hit: { ...hit, power: 1.1 } }),
     JSON.stringify({ remove: drop.id }),
