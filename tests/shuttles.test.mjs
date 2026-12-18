@@ -118,8 +118,8 @@ test("only the correct reset password clears the board across hibernation", asyn
     SITE_ORIGIN: "https://bcmenzingen.ch",
     SHUTTLE_RESET_PASSWORD: "prüfen",
     RESET_LIMIT: { limit: () => ({ success: true }) },
-    SHUTTLES: { idFromName: (name) => name, get: () => board },
   };
+  const shuttles = { idFromName: (name) => name, get: () => board };
   const submit = (body, overrides) =>
     resetShuttles(
       new Request("https://worker.test/shuttles/reset", {
@@ -128,11 +128,13 @@ test("only the correct reset password clears the board across hibernation", asyn
         body,
       }),
       { ...env, ...overrides },
+      shuttles,
     );
   const password = env.SHUTTLE_RESET_PASSWORD;
   const get = await resetShuttles(
     new Request("https://worker.test/shuttles/reset"),
     env,
+    shuttles,
   );
   assert.equal(get.status, 405);
   assert.equal(

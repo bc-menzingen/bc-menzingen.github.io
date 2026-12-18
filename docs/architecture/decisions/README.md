@@ -43,3 +43,4 @@ does not prove correctness.
 | [0008 — Share shuttles across visitors](0008-share-shuttles-across-visitors.md) | accepted, amends 0001 and 0005, amended by 0009 and 0010 |
 | [0009 — Authorize shuttle resets in the Worker](0009-authorize-shuttle-resets-in-the-worker.md) | accepted, amends 0001 and 0008 |
 | [0010 — Give visitors control over shuttles](0010-give-visitors-control-over-shuttles.md) | accepted, amends 0008 |
+| [0011 — Build the Worker with cf](0011-build-the-worker-with-cf.md) | accepted |

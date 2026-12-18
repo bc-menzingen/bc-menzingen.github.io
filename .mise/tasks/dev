@@ -26,10 +26,11 @@ if [[ $host == 0.0.0.0 ]]; then host=localhost; fi
 # Give each server its own process group so shutdown includes npm's children.
 set -m
 
-npx --yes wrangler@4.173.1 dev --config worker/wrangler.jsonc --local --ip 127.0.0.1 --port 8787 \
+SHUTTLE_RESET_PASSWORD=dummy-reset npm run dev --prefix worker -- \
+  --ip 127.0.0.1 --port 8787 \
+  --persist-to .wrangler/state \
   --var "SITE_ORIGIN:http://$host:$usage_port" \
-  --var "PUBLIC_GAME_FEATURES:$usage_features" \
-  --var SHUTTLE_RESET_PASSWORD:dummy-reset </dev/null &
+  --var "PUBLIC_GAME_FEATURES:$usage_features" </dev/null &
 worker=$!
 
 ASTRO_DEV_BACKGROUND=0 PUBLIC_GAME_FEATURES="$usage_features" PUBLIC_GAME_SOCKET=ws://127.0.0.1:8787 \

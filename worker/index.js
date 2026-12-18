@@ -8,20 +8,20 @@ import { shuttleLimit } from "../src/game/shuttles.ts";
 import { gameFeatures } from "../src/game/features.ts";
 
 export default {
-  fetch(request, env) {
+  fetch(request, env, ctx) {
     if (request.headers.get("Origin") !== env.SITE_ORIGIN)
       return new Response(null, { status: 403 });
     const features = gameFeatures(env.PUBLIC_GAME_FEATURES);
     const path = new URL(request.url).pathname;
     if (path === "/shuttles/reset" && features.clicks)
-      return resetShuttles(request, env);
+      return resetShuttles(request, env, ctx.exports.Shuttles);
     if (request.headers.get("Upgrade") !== "websocket")
       return new Response(null, { status: 426 });
     const service =
       path === "/shuttles" && features.clicks
-        ? env.SHUTTLES
+        ? ctx.exports.Shuttles
         : path === "/" && features.multiplayer
-          ? env.COURT
+          ? ctx.exports.Court
           : undefined;
     if (!service) return new Response(null, { status: 404 });
     const id = service.idFromName("club");

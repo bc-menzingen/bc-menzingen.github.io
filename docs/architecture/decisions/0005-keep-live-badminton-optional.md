@@ -10,7 +10,7 @@ sources:
   - src/game/court.ts
   - src/game/match.ts
   - worker/index.js
-  - worker/wrangler.jsonc
+  - worker/cloudflare.config.ts
   - .github/workflows/deploy.yml
 ---
 

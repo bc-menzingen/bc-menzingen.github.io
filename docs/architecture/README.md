@@ -139,7 +139,7 @@ disable everything even when `PUBLIC_GAME_SOCKET` is configured.
 | `multiplayer-game` | Live matches and shared Elo | `shuttle-clicks`, `racket` and `PUBLIC_GAME_SOCKET` |
 
 The first release uses `PUBLIC_GAME_FEATURES=shuttle-clicks` in GitHub Actions
-and [Wrangler](../../worker/wrangler.jsonc). The Worker accepts drops, ignores hits
+and [the Worker configuration](../../worker/cloudflare.config.ts). The Worker accepts drops, ignores hits
 and closes matchmaking to direct connections. The site and Worker deploy separately.
 To enable shared hits or live matches later, enable the corresponding tags on the
 Worker and redeploy it before changing the site flags. Computer training runs locally.
@@ -253,7 +253,7 @@ matches. See [ADR 0007](decisions/0007-calibrate-computer-opponents-locally.md).
 ### Optional live matches
 
 Run `mise run dev` from the repository root. The [dev task](../../.mise/tasks/dev)
-starts Astro and runs Wrangler locally on `ws://127.0.0.1:8787`. It overrides
+starts Astro and runs `cf dev` locally on `ws://127.0.0.1:8787`. It overrides
 `PUBLIC_GAME_FEATURES` and `PUBLIC_GAME_SOCKET` for development only.
 Use the exact site origin because the Worker checks it. To choose a different
 port, run `mise run dev --port 4322`. Ctrl+C stops both servers.
@@ -276,15 +276,19 @@ default build to check that badminton stays off, build with
 To share shuttles, [configure the deployment](../../README.md#reset-shared-shuttles)
 in GitHub Actions. Keep the account ID, token and public endpoint together
 on the `bcmenzingen` account. If you need to deploy manually, explicitly
-select the same account as the workflow from the repository root.
+select the same account as the workflow. Sign in with `npx cf auth login` from
+`worker/` using the installed CLI, or provide a scoped API token. Run the
+following from the repository root for an existing Worker with its reset
+secret already configured.
 
 ```sh
-account=$(gh variable get CLOUDFLARE_ACCOUNT_ID) &&
+npm run build --prefix worker &&
+  account=$(gh variable get CLOUDFLARE_ACCOUNT_ID) &&
   CLOUDFLARE_ACCOUNT_ID="${account:?Missing account ID}" \
-    npx wrangler@4.173.1 deploy --config worker/wrangler.jsonc
+    npm run deploy --prefix worker
 ```
 
-The [Worker configuration](../../worker/wrangler.jsonc) allows the production
+The [Worker configuration](../../worker/cloudflare.config.ts) allows the production
 site origin. Set the GitHub Actions repository variable `PUBLIC_GAME_SOCKET` to the
 public Worker URL using `wss://`, include `shuttle-clicks` in
 `PUBLIC_GAME_FEATURES` and rebuild Pages. Keep credentials out of the URL.
@@ -331,10 +335,17 @@ domain changes, change `site` in `astro.config.mjs` and `origin` in `tests/site.
 and push to `main`, and publishes `dist/` from `main`. The domain is set in the Pages settings
 of the repository, and its DNS zone is at Infomaniak.
 
-After the checks on `main`, a separate job deploys the Worker with the
+A separate job builds the Worker with `cf build` and checks the output with
+`cf deploy --prebuilt --dry-run` on pull requests and on `main`. The
+[Worker package](../../worker/package.json) pins the Cloudflare CLI and the
+Wrangler bundler separately from Astro. The Worker accesses its SQLite
+Durable Objects through `ctx.exports.Court` and `ctx.exports.Shuttles`.
+See [ADR 0011](decisions/0011-build-the-worker-with-cf.md).
+
+On `main`, the job deploys the same output with `cf deploy --prebuilt` using the
 [GitHub Actions settings](../../README.md#reset-shared-shuttles). GitHub
 Pages waits for that job to succeed. The job skips
 deployment when both the token and the password are absent. The job passes
-the password to Wrangler in a temporary JSON secrets file outside the site,
+the password to `cf` in a temporary JSON secrets file outside the site,
 including an empty value to disable resets when the password is removed.
 Removing the deployment credentials leaves the deployed Worker unchanged.
