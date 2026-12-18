@@ -10,7 +10,7 @@ sources:
   - src/game/socket.ts
   - worker/index.js
   - worker/shuttles.js
-  - worker/wrangler.jsonc
+  - worker/cloudflare.config.ts
   - tests/shuttles.test.mjs
 ---
 

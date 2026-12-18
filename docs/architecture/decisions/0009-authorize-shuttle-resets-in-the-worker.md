@@ -8,7 +8,7 @@ sources:
   - worker/index.js
   - worker/reset.js
   - worker/shuttles.js
-  - worker/wrangler.jsonc
+  - worker/cloudflare.config.ts
   - .github/workflows/deploy.yml
   - tests/shuttles.test.mjs
 ---

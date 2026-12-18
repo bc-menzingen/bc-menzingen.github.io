@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="Install the npm dependencies exactly as locked in package-lock.json"
+#MISE description="Install the locked site and Worker dependencies"
 set -euo pipefail
 npm ci
+npm ci --prefix worker

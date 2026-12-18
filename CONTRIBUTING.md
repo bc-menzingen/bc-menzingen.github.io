@@ -36,7 +36,7 @@ Install [mise](https://mise.jdx.dev), then run from the repository root:
 
 ```sh
 mise install            # Node.js as pinned in .mise/config.toml
-mise run install        # npm ci: dependencies exactly as in package-lock.json
+mise run install        # npm ci for the site and worker/ using their lockfiles
 cp .env.example .env    # dummy contact details
 mise run dev            # Astro at http://localhost:4321 and the local Worker on port 8787
 ```
@@ -44,6 +44,8 @@ mise run dev            # Astro at http://localhost:4321 and the local Worker on
 Development enables all game features by default. Pass `--features` with a
 [comma-separated list](docs/architecture/README.md#feature-switches) or `none`.
 Use `npm run dev` for Astro alone with the settings from `.env`.
+The Worker uses the project-local Cloudflare CLI. After switching from the
+Wrangler setup, rerun `mise run install`. Local development needs no login.
 
 `mise tasks` lists every task. Keep dependency and Node.js changes
 deliberate, update `package.json` and `package-lock.json` together, and explain such changes
@@ -67,6 +69,14 @@ npm test            # links, URLs, and no contact details in the repository or d
 
 `mise run fmt` applies Prettier. Project Markdown in the repository root and `docs/` keeps its
 hand-wrapped style and is not formatted.
+
+For Worker changes, also run the same credential-free checks as the Worker job.
+Run both commands together because the second uses the most recent build.
+
+```sh
+npm run build --prefix worker &&
+  npm run deploy --prefix worker -- --dry-run
+```
 
 [.github/workflows/deploy.yml](.github/workflows/deploy.yml) runs `mise run check` on every
 pull request and push to `main`. A push to `main` also publishes `dist/` to GitHub Pages.

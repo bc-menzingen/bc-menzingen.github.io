@@ -1,6 +1,6 @@
 // The public WebSocket protocol never accepts a reset. Only the Worker
 // can call the board's reset method after checking the password.
-export async function resetShuttles(request, env) {
+export async function resetShuttles(request, env, shuttles) {
   const respond = (status) =>
     new Response(null, {
       status,
@@ -27,7 +27,7 @@ export async function resetShuttles(request, env) {
   )
     return respond(401);
 
-  const id = env.SHUTTLES.idFromName("club");
-  await env.SHUTTLES.get(id, { locationHint: "weur" }).reset();
+  const id = shuttles.idFromName("club");
+  await shuttles.get(id, { locationHint: "weur" }).reset();
   return respond(204);
 }

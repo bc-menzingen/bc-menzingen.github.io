@@ -1,0 +1,14 @@
+{
+  "name": "bc-menzingen-badminton",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "cf dev --",
+    "build": "cf build",
+    "deploy": "cf deploy --prebuilt"
+  },
+  "devDependencies": {
+    "cf": "1.1.0",
+    "wrangler": "4.173.1"
+  }
+}
