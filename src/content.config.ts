@@ -62,6 +62,9 @@ const shared = defineCollection({
         nav: z.string(),
         published: z.string(),
         newsNav: z.string(),
+        legal: z.string(),
+        drops: z.string(),
+        storageError: z.string(),
       }),
       contact: z.object({
         showEmail: z.string(),

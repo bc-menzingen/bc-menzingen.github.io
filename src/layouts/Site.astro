@@ -15,6 +15,7 @@ const { title, description, noindex = false, badminton = true } = Astro.props;
 const site = (await getEntry("shared", "site"))!.data;
 const { training, welcome, labels } = site;
 const path = Astro.url.pathname;
+const clicks = gameFeatures(import.meta.env.PUBLIC_GAME_FEATURES).clicks;
 const canonical = new URL(path, Astro.site);
 const pageTitle = path === "/" ? site.title : `${title} – ${site.title}`;
 const current = (href: string) => (path === href ? "page" : undefined);
@@ -127,12 +128,15 @@ const current = (href: string) => (path === href ? "page" : undefined);
             </div>
           </section>
         </div>
-        <p class="site-info">© {site.title}</p>
+        <div class="site-info">
+          <span>© {site.title}</span>
+          <a href="/impressum/" aria-current={current("/impressum/")}>
+            {labels.legal}
+          </a>
+        </div>
       </footer>
     </div>
-    {badminton && gameFeatures(import.meta.env.PUBLIC_GAME_FEATURES).clicks && (
-      <Badminton />
-    )}
+    {badminton && clicks && <Badminton />}
   </body>
 </html>
 

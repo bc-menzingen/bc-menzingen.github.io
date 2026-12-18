@@ -3,7 +3,7 @@ tags: [adr]
 status: accepted
 date: 2026-12-16
 amends: [0001-build-a-static-site-with-astro.md, 0005-keep-live-badminton-optional.md]
-amended-by: [0009-authorize-shuttle-resets-in-the-worker.md]
+amended-by: [0009-authorize-shuttle-resets-in-the-worker.md, 0010-give-visitors-control-over-shuttles.md]
 sources:
   - src/game/practice.ts
   - src/game/shuttles.ts
@@ -18,6 +18,9 @@ sources:
 
 > [ADR 0009](0009-authorize-shuttle-resets-in-the-worker.md) adds a reset for the
 > shared board and excludes the reset page from the game overlay.
+>
+> [ADR 0010](0010-give-visitors-control-over-shuttles.md) adds band colors, a
+> browser preference for placing shuttles and a privacy notice.
 
 ## Context
 

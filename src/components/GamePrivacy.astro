@@ -1,0 +1,94 @@
+---
+import { gameFeatures } from "../game/features";
+import { socketUrl } from "../game/socket";
+import GamePreference from "./GamePreference.astro";
+
+const features = gameFeatures(import.meta.env.PUBLIC_GAME_FEATURES);
+const shared = features.clicks && socketUrl(import.meta.env.PUBLIC_GAME_SOCKET);
+const live = shared && features.multiplayer;
+---
+
+<h2 id="shuttles-und-spiel">Shuttles und Spiel</h2>
+{!features.clicks ? (
+  <p>
+    Das Spiel ist ausgeschaltet. Dein Browser verbindet sich nicht mit dem
+    Spielserver bei Cloudflare.
+  </p>
+) : (
+  <Fragment>
+    <p>
+      Auf dieser Seite bleibt das Spiel ausgeschaltet. Auf den anderen Seiten
+      kannst du mit einem Klick oder Tippen ein Shuttle platzieren. Entferne das
+      Häkchen, um keine eigenen Shuttles mehr zu platzieren. Vorhandene Shuttles
+      bleiben dort sichtbar.
+    </p>
+    <GamePreference />
+    {shared ? (
+      <Fragment>
+        <p>
+          Auf Seiten mit Shuttles verbindet sich dein Browser bereits beim
+          Öffnen mit Cloudflare, Inc. (USA). So siehst du auch ohne Häkchen neue
+          Shuttles anderer Besucher. Cloudflare erhält dabei technische
+          Verbindungsdaten wie deine IP-Adresse. Wir nutzen Cloudflare Workers
+          und Durable Objects für das gemeinsame Spiel.
+        </p>
+        <p>
+          <strong>
+            Mit Häkchen sehen andere Besucher, wann und wo du klickst oder
+            tippst.
+          </strong>{" "}
+          Die Funktion ist standardmässig aktiv und gilt auch für die
+          Navigation. Dein Browser rundet die Position auf ganze Prozent der
+          Fensterbreite und -höhe. Er sendet dazu eine zufällige Kennung pro
+          Shuttle, den Winkel und die Bandfarbe. An der Farbe können andere
+          mehrere Klicks einander zuordnen. Die Nachricht enthält weder die
+          Seitenadresse noch das angeklickte Element oder eine Spielerkennung.
+          Die geschützten Kontaktangaben und der Link zum Impressum lösen keine
+          Shuttles aus.
+        </p>
+        <p>
+          Der Spielserver speichert bis zu 40 Shuttles. Ein Shuttle bleibt, bis
+          ein neueres es verdrängt oder der Verein die Shuttles zurücksetzt.
+          {features.racket &&
+            " Auch ohne Häkchen kannst du mit dem Schläger Shuttles entfernen. Dabei teilst du Richtung und Stärke des Schlags mit den anderen Besuchern."}
+        </p>
+        <p>
+          Wenn der Verein die Shuttles zurücksetzt, prüft der Spielserver das
+          eingegebene Passwort. Zum Schutz vor Missbrauch begrenzt er die Anzahl
+          der Versuche pro IP-Adresse.
+        </p>
+      </Fragment>
+    ) : (
+      <p>
+        Die Shuttles bleiben im aktuellen Tab. Dein Browser verbindet sich nicht
+        mit dem Spielserver bei Cloudflare.
+      </p>
+    )}
+    <p>
+      Wenn du dein erstes Shuttle platzierst, wählt dein Browser eine Bandfarbe.
+      Er speichert die Farbe und deine Auswahl in den lokalen Websitedaten.
+      Löschst du diese Daten, gelten wieder die Voreinstellungen.
+      {features.racket &&
+        " Die Anzahl erfolgreicher Schläge bleibt nur für diese Tab-Sitzung gespeichert."}
+    </p>
+    {(features.computer || live) && (
+      <p>
+        Wenn du den Schläger nimmst, legt dein Browser ein Spielprofil mit
+        zufälliger Kennung, Trainingswertung und nächstem Gegner an. Das Profil
+        bleibt gespeichert, bis du die Websitedaten löschst.
+      </p>
+    )}
+    {live && (
+      <p>
+        Beim Aufnehmen des Schlägers sendet dein Browser die Kennung an
+        Cloudflare, um einen Gegner zu finden. Während des Duells überträgt er
+        Laufziele und Schlagdaten. Dein Gegenüber sieht deinen automatisch
+        erzeugten Spielnamen und den Spielverlauf. Nach abgeschlossenen Duellen
+        speichert der Spielserver Kennung und Wertung für die Rangliste ohne
+        automatische Löschfrist. Andere Spieler sehen die zehn besten Spielnamen
+        mit Rang und Punkten. Das Löschen der Websitedaten entfernt den Eintrag
+        auf dem Server nicht.
+      </p>
+    )}
+  </Fragment>
+)}

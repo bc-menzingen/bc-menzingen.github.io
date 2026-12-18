@@ -7,7 +7,7 @@ async (page) => {
   page.on('request', (request) => { if (!request.url().startsWith(base) && !request.url().startsWith('data:')) foreign.push(request.url()); });
   page.on('websocket', (socket) => foreign.push(socket.url()));
   page.on('pageerror', (error) => errors.push(error.message));
-  const routes = ['', 'ueber-uns/', 'vorstand/', 'kontakt/', 'news/', 'gv-2019/', '29-mai-2018-halle-geschlossen-ersatzprogramm/', '404.html', 'shuttle-reset/'];
+  const routes = ['', 'ueber-uns/', 'vorstand/', 'kontakt/', 'impressum/', 'news/', 'gv-2019/', '29-mai-2018-halle-geschlossen-ersatzprogramm/', '404.html', 'shuttle-reset/'];
 
   for (const width of [320, 390, 768, 800, 1440]) {
     await page.setViewportSize({ width, height: 900 });
@@ -103,21 +103,62 @@ async (page) => {
   await page.evaluate(() => {
     sessionStorage.removeItem('badminton-v1');
     localStorage.removeItem('badminton-player-v1');
+    localStorage.removeItem('badminton-band-v1');
+    localStorage.removeItem('badminton-off');
   });
   await page.reload();
   if (await page.locator('#badminton').count() === 0) {
     await page.mouse.click(120, 410);
-    assert(await page.evaluate(() => !sessionStorage.getItem('badminton-v1') && !localStorage.getItem('badminton-player-v1')), 'Disabled games must leave storage untouched');
+    assert(await page.evaluate(() => !sessionStorage.getItem('badminton-v1') && !localStorage.getItem('badminton-player-v1') && !localStorage.getItem('badminton-band-v1')), 'Disabled games must leave storage untouched');
     return result('disabled');
   }
+  const choice = page.locator('#allow-drops');
+  const birds = page.locator('#shuttles svg');
   const racket = page.locator('#take-racket');
+  assert(await choice.count() === 0, 'Only the privacy notice should show the drop preference');
+  await page.locator('.site-info a').click();
+  assert(await page.locator('#badminton').count() === 0, 'The privacy notice must be game-free');
+  await choice.uncheck();
+  await page.goto(base);
+  await page.waitForFunction(() => !document.querySelector('#badminton').hidden);
+  await page.mouse.click(120, 410);
+  if (await racket.isVisible()) {
+    await racket.click();
+    await page.mouse.click(190, 410);
+    await racket.click();
+  }
+  assert(await birds.count() === 0, 'Opting out must prevent new shuttles');
+  assert(await page.evaluate(() => !sessionStorage.getItem('badminton-v1') && !localStorage.getItem('badminton-band-v1')), 'Opting out must stop drops and color selection');
+  await page.locator('.site-info a').click();
+  assert(!(await choice.isChecked()), 'The drop preference must persist');
+  await choice.check();
+  await page.goto(base);
+  await page.waitForFunction(() => !document.querySelector('#badminton').hidden);
+  await page.locator('h1').click();
+  await birds.waitFor();
+  await page.locator('.site-info a').click();
+  assert(await birds.count() === 0, 'Existing shuttles must stay off the privacy notice');
+  await choice.uncheck();
+  await page.goto(base);
+  await birds.waitFor();
+  await page.locator('h1').click();
+  assert(await birds.count() === 1, 'Changing the preference must preserve existing shuttles');
+  await page.locator('.site-info a').click();
+  await choice.check();
+  await page.evaluate(() => sessionStorage.removeItem('badminton-v1'));
+  await page.goto(base);
   const robot = page.locator('#play-computer');
   await page.waitForFunction(() => !document.querySelector('#badminton').hidden);
   if (await racket.isHidden()) {
     await page.mouse.click(120, 410);
-    await page.locator('#shuttles svg').waitFor();
+    const bands = () => page.locator('#shuttles svg').evaluateAll((birds) => birds.map((bird) => bird.style.getPropertyValue('--shuttle-band')));
+    const [color] = await bands();
+    assert(color && color === await page.evaluate(() => localStorage.getItem('badminton-band-v1')), 'The band must use the browser color');
     await page.reload();
     await page.locator('#shuttles svg').waitFor();
+    await page.mouse.click(190, 410);
+    const colors = await bands();
+    assert(colors.length === 2 && colors.every((band) => band === color), 'Old and new shuttles must retain the same band after reload');
     assert(await page.locator('#badminton button:visible').count() === 0, 'Shuttle clicks must not expose game controls');
     assert(await page.evaluate(() => !localStorage.getItem('badminton-player-v1')), 'Shuttle clicks must not create a player');
     return result('shuttle-clicks');
