@@ -40,7 +40,8 @@ does not prove correctness.
 | [0005 — Keep live badminton optional](0005-keep-live-badminton-optional.md) | accepted, amends 0001, amended by 0006 and 0008 |
 | [0006 — Separate training and live Elo](0006-separate-training-and-live-elo.md) | accepted, amends 0005 |
 | [0007 — Calibrate computer opponents locally](0007-calibrate-computer-opponents-locally.md) | accepted |
-| [0008 — Share shuttles across visitors](0008-share-shuttles-across-visitors.md) | accepted, amends 0001 and 0005, amended by 0009 and 0010 |
+| [0008 — Share shuttles across visitors](0008-share-shuttles-across-visitors.md) | accepted, amends 0001 and 0005, amended by 0009, 0010 and 0012 |
 | [0009 — Authorize shuttle resets in the Worker](0009-authorize-shuttle-resets-in-the-worker.md) | accepted, amends 0001 and 0008 |
 | [0010 — Give visitors control over shuttles](0010-give-visitors-control-over-shuttles.md) | accepted, amends 0008 |
 | [0011 — Build the Worker with cf](0011-build-the-worker-with-cf.md) | accepted |
+| [0012 — Land soft hits on the page](0012-land-soft-hits-on-the-page.md) | accepted, amends 0008 |

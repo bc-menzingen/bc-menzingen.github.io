@@ -3,7 +3,7 @@ tags: [adr]
 status: accepted
 date: 2026-12-16
 amends: [0001-build-a-static-site-with-astro.md, 0005-keep-live-badminton-optional.md]
-amended-by: [0009-authorize-shuttle-resets-in-the-worker.md, 0010-give-visitors-control-over-shuttles.md]
+amended-by: [0009-authorize-shuttle-resets-in-the-worker.md, 0010-give-visitors-control-over-shuttles.md, 0012-land-soft-hits-on-the-page.md]
 sources:
   - src/game/practice.ts
   - src/game/shuttles.ts
@@ -21,6 +21,10 @@ sources:
 >
 > [ADR 0010](0010-give-visitors-control-over-shuttles.md) adds band colors, a
 > browser preference for placing shuttles and a privacy notice.
+>
+> [ADR 0012](0012-land-soft-hits-on-the-page.md) keeps a softly hit shuttle on the
+> board and limits a stroke to one shuttle. It raises the board from 40 to 200
+> shuttles.
 
 ## Context
 

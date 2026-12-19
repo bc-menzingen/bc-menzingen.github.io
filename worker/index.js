@@ -4,7 +4,7 @@ import { validId, playerName } from "../src/game/rating.ts";
 import { Standings } from "./standings.js";
 import { ShuttleBoard } from "./shuttles.js";
 import { resetShuttles } from "./reset.js";
-import { shuttleLimit } from "../src/game/shuttles.ts";
+import { burstLimit } from "../src/game/shuttles.ts";
 import { gameFeatures } from "../src/game/features.ts";
 
 export default {
@@ -51,10 +51,10 @@ export class Shuttles extends DurableObject {
   }
 
   webSocketMessage(socket, data) {
-    // Allow a sweep through the entire board, then refill at ten events per second.
+    // Allow a burst of quick clicks, then refill at ten events per second.
     const now = Date.now();
     const next = Math.max(now, socket.deserializeAttachment() ?? now);
-    if (next - now > shuttleLimit * 100) return socket.close(1008);
+    if (next - now > burstLimit * 100) return socket.close(1008);
     socket.serializeAttachment(next + 100);
     const result = this.board.apply(data);
     if (!result) return;
@@ -82,46 +82,64 @@ export class Court extends DurableObject {
     return new Response(null, { status: 101, webSocket: client });
   }
 
-  join(socket, id) {
-    if (typeof id !== "string" || !validId.test(id)) return socket.close(1008);
-    const connected = this.ctx
+  // The attachment survives hibernation: the player, the latest opponent and
+  // whether the player is idle in the court instead of waiting for a match.
+  players() {
+    return this.ctx
       .getWebSockets()
       .filter((ws) => ws.readyState === 1 && ws.deserializeAttachment());
-    if (connected.some((ws) => ws.deserializeAttachment() === id))
+  }
+
+  join(socket, id) {
+    if (typeof id !== "string" || !validId.test(id)) return socket.close(1008);
+    if (this.players().some((ws) => ws.deserializeAttachment().id === id))
       return socket.close(1008);
-    socket.serializeAttachment(id);
+    socket.serializeAttachment({ id });
     this.sendRankings(socket);
-    const waiting = connected.find((ws) => !this.pairs.has(ws));
-    if (waiting) {
-      const pair = {
-        sockets: [waiting, socket],
-        ready: new Set(),
-        match: newMatch(),
-        lastSwing: [0, 0],
-        timer: setTimeout(() => this.finish(pair), 30000),
-      };
-      pair.sockets.forEach((ws, side) => {
-        this.pairs.set(ws, pair);
-        ws.send(
-          JSON.stringify({
-            opponent: playerName(
-              pair.sockets[1 - side].deserializeAttachment(),
-            ),
-          }),
-        );
-      });
-    }
+    this.enqueue(socket);
+  }
+
+  enqueue(socket) {
+    const { id, rival } = socket.deserializeAttachment();
+    socket.serializeAttachment({ id, rival });
+    const waiting = this.players().find(
+      (ws) =>
+        ws !== socket &&
+        !ws.deserializeAttachment().idle &&
+        !this.pairs.has(ws),
+    );
+    if (!waiting) return;
+    const pair = {
+      sockets: [waiting, socket],
+      ready: new Set(),
+      match: newMatch(),
+      lastSwing: [0, 0],
+      timer: setTimeout(() => {
+        this.release(pair);
+        for (const ws of pair.sockets) if (ws.readyState === 1) ws.close(1000);
+      }, 30000),
+    };
+    const ids = pair.sockets.map((ws) => ws.deserializeAttachment().id);
+    pair.sockets.forEach((ws, side) => {
+      const opponent = ids[1 - side];
+      this.pairs.set(ws, pair);
+      ws.serializeAttachment({ id: ids[side], rival: opponent });
+      ws.send(JSON.stringify({ opponent: playerName(opponent) }));
+    });
   }
 
   sendRankings(ws) {
-    const rankings = this.standings.rankings(ws.deserializeAttachment());
+    const rankings = this.standings.rankings(ws.deserializeAttachment().id);
     ws.send(JSON.stringify({ rankings }));
   }
 
   webSocketMessage(ws, data) {
     if (!ws.deserializeAttachment()) return this.join(ws, data);
     const pair = this.pairs.get(ws);
-    if (!pair) return;
+    if (!pair) {
+      if (data === "again" && ws.deserializeAttachment().idle) this.enqueue(ws);
+      return;
+    }
     if (pair.ready.size < 2) {
       if (data !== "ready") return;
       pair.ready.add(ws);
@@ -136,8 +154,8 @@ export class Court extends DurableObject {
           });
           if (pair.match.over) {
             const winner = pair.match.hitter;
-            const ids = pair.sockets.map((peer) =>
-              peer.deserializeAttachment(),
+            const ids = pair.sockets.map(
+              (peer) => peer.deserializeAttachment().id,
             );
             try {
               this.standings.record(ids[winner], ids[1 - winner]);
@@ -177,18 +195,35 @@ export class Court extends DurableObject {
     hit(pair.match, side, swing);
   }
 
-  finish(pair) {
+  release(pair) {
     clearTimeout(pair.timer);
     clearInterval(pair.timer);
-    for (const ws of pair.sockets) {
-      this.pairs.delete(ws);
-      if (ws.readyState === 1) ws.close(1000);
-    }
+    for (const ws of pair.sockets) this.pairs.delete(ws);
+  }
+
+  // Stay connected after a match so each player learns when the other leaves.
+  finish(pair) {
+    this.release(pair);
+    for (const ws of pair.sockets)
+      if (ws.readyState === 1)
+        ws.serializeAttachment({ ...ws.deserializeAttachment(), idle: true });
   }
 
   webSocketClose(ws) {
+    const player = ws.deserializeAttachment();
+    if (!player) return;
     const pair = this.pairs.get(ws);
-    if (pair) this.finish(pair);
+    const started = pair?.ready.size === 2;
+    if (started) this.finish(pair);
+    else if (pair) this.release(pair);
+    for (const peer of this.players()) {
+      const { id, rival, idle } = peer.deserializeAttachment();
+      if (peer === ws || rival !== player.id) continue;
+      peer.serializeAttachment({ id, idle });
+      peer.send(JSON.stringify({ left: true }));
+      // The match had not started, so look for another opponent.
+      if (pair && !started) this.enqueue(peer);
+    }
   }
 
   webSocketError(ws) {

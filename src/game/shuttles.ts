@@ -1,6 +1,8 @@
 import { validId } from "./rating.ts";
 
-export const shuttleLimit = 40;
+export const shuttleLimit = 200;
+// Changes one visitor may send at once, including those made while connecting.
+export const burstLimit = 40;
 export const bandColors = [
   "#1269cc",
   "#e53838",
@@ -22,9 +24,24 @@ export type Shuttle = {
   angle: number;
   color: string;
 };
-export type Hit = { id: string; ux: number; uy: number; power: number };
+// The position identifies a stale hit on a shuttle that has moved since.
+export type Hit = {
+  id: string;
+  x: number;
+  y: number;
+  ux: number;
+  uy: number;
+  power: number;
+  curve: number;
+};
 export type Change = { drop: Shuttle } | { hit: Hit };
-export type Update = Change | { snapshot: Shuttle[] } | { remove: string };
+// The board adds the shuttle as it was before the hit. Everyone then computes
+// the same flight, even a visitor who has just hit the same shuttle.
+export type Update =
+  | { drop: Shuttle }
+  | { hit: Hit; shuttle?: Shuttle }
+  | { snapshot: Shuttle[] }
+  | { remove: string };
 
 export function pickBandColor(used: string[]) {
   const available = bandColors.filter((color) => !used.includes(color));
@@ -58,15 +75,19 @@ export function readChange(data: unknown): Change | undefined {
     )
       return { drop: { id, x, y, angle, color } };
   } else if (message?.hit) {
-    const { id, ux, uy, power } = message.hit;
+    const { id, x, y, ux, uy, power, curve } = message.hit;
     if (
       typeof id === "string" &&
       validId.test(id) &&
+      unit(x) &&
+      unit(y) &&
       Number.isFinite(ux) &&
       Number.isFinite(uy) &&
       Math.abs(Math.hypot(ux, uy) - 1) < 0.001 &&
-      unit(power)
+      unit(power) &&
+      Number.isFinite(curve) &&
+      Math.abs(curve) <= 1
     )
-      return { hit: { id, ux, uy, power } };
+      return { hit: { id, x, y, ux, uy, power, curve } };
   }
 }

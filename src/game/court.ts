@@ -12,7 +12,7 @@ import {
 import type { Profile } from "./profile";
 import { playerName } from "./rating";
 import { createBot, styles } from "./opponents";
-import { readSwing, type Sample } from "./swing";
+import { readSwing, sample, track, type Sample } from "./swing";
 import { openSocket } from "./socket";
 import { landingCall } from "./lines";
 
@@ -42,6 +42,9 @@ export function createCourt(
   let socket: WebSocket | undefined;
   let mode: "practice" | "computer" | "live" = "practice";
   let paired = false;
+  // In the court and back in the queue after a live match.
+  let waiting = false;
+  let left = false;
   let side: Side = 0;
   let match = newMatch();
   let frame = 0;
@@ -153,7 +156,7 @@ export function createCourt(
         : match.stroke;
     const call = landed ? landingCall(x, out) : match.fault;
     label(".stroke", call ? `${call} · ${result}` : result);
-    again.hidden = mode !== "computer" || !match.over || paired;
+    again.hidden = !match.over || paired;
   }
 
   function begin(next: "computer" | "live") {
@@ -190,6 +193,8 @@ export function createCourt(
 
   function disconnect() {
     paired = false;
+    waiting = false;
+    left = false;
     socket?.close();
     socket = undefined;
   }
@@ -222,25 +227,42 @@ export function createCourt(
       if (update.opponent) {
         opponent = update.opponent;
         paired = true;
+        left = false;
         ready();
+        return;
+      }
+      if (update.left) {
+        left = true;
+        resume();
+        if (mode !== "live") return;
+        if (waiting) showWaiting();
+        else if (!match.over) label(".stroke", `${opponent} ist gegangen`);
         return;
       }
       match = update.match;
       side = update.side;
       paired = false;
-      if (mode !== "live") begin("live");
-      else draw();
+      if (mode !== "live" || waiting) {
+        waiting = false;
+        begin("live");
+      } else draw();
     };
     ws.onclose = () => {
       if (socket !== ws) return;
       socket = undefined;
-      paired = false;
-      if (mode === "computer" && !match.over) runComputer();
+      waiting = false;
+      resume();
       if (mode === "live" && !match.over) {
         stroke.textContent = "Verbindung beendet";
       }
-      if (mode === "computer" && match.over) again.hidden = false;
     };
+  }
+
+  // Without an opponent, continue training or offer another match.
+  function resume() {
+    paired = false;
+    if (mode === "computer" && !match.over) runComputer();
+    else again.hidden = waiting;
   }
 
   function runComputer() {
@@ -276,8 +298,32 @@ export function createCourt(
     runComputer();
   }
 
-  function sample(e: PointerEvent): Sample {
-    return { x: e.clientX, y: e.clientY, time: e.timeStamp };
+  // Join the queue again. Two players who both want a rematch meet each other.
+  function requeue() {
+    match = newMatch();
+    begin("live");
+    waiting = true;
+    showWaiting();
+    if (socket) socket.send("again");
+    else connect();
+  }
+
+  function showWaiting() {
+    label(
+      ".stroke",
+      left ? `${opponent} ist gegangen · Warte auf Gegner` : "Warte auf Gegner",
+    );
+    if (left) label("#challenger", "");
+  }
+
+  function send(data: unknown) {
+    if (
+      !waiting &&
+      !left &&
+      !match.over &&
+      socket?.readyState === WebSocket.OPEN
+    )
+      socket.send(JSON.stringify(data));
   }
 
   dialog.addEventListener("pointerdown", (e) => {
@@ -291,15 +337,7 @@ export function createCourt(
     gesture = { id: e.pointerId, samples: [sample(e)] };
   });
   dialog.addEventListener("pointermove", (e) => {
-    if (gesture?.id !== e.pointerId) return;
-    const samples = gesture.samples;
-    const moves = e.getCoalescedEvents?.();
-    if (moves?.length) {
-      for (const move of moves) samples.push(sample(move));
-    } else samples.push(sample(e));
-    // Ignore an old windup and bound memory when a pointer stays down.
-    while (samples.length > 2 && samples[1].time < e.timeStamp - 250)
-      samples.shift();
+    if (gesture?.id === e.pointerId) track(gesture.samples, e);
   });
   dialog.addEventListener("pointercancel", () => (gesture = undefined));
   dialog.addEventListener("pointerup", (e) => {
@@ -312,13 +350,11 @@ export function createCourt(
       const view = arena.viewBox.baseVal;
       const x = view.x + ((e.clientX - left) * view.width) / width;
       if (mode === "computer") moveTo(match, 0, x);
-      else if (socket?.readyState === WebSocket.OPEN)
-        socket.send(JSON.stringify({ x }));
+      else send({ x });
       return;
     }
     if (mode === "computer") hit(match, 0, swing);
-    else if (socket?.readyState === WebSocket.OPEN)
-      socket.send(JSON.stringify(swing));
+    else send(swing);
   });
 
   leave.onclick = () => dialog.close();
@@ -327,6 +363,6 @@ export function createCourt(
     disconnect();
     mode = "practice";
   };
-  again.onclick = startComputer;
+  again.onclick = () => (mode === "live" ? requeue() : startComputer());
   return { connect, disconnect, startComputer };
 }

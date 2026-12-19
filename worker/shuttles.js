@@ -1,4 +1,5 @@
 import { bandColors, readChange, shuttleLimit } from "../src/game/shuttles.ts";
+import { strike } from "../src/game/strike.ts";
 
 // Keep the current shuttles across hibernation and page changes.
 export class ShuttleBoard {
@@ -29,8 +30,23 @@ export class ShuttleBoard {
     const change = readChange(data);
     if (!change) return;
     if (change.hit) {
-      if (!this.allowHits || !this.birds.has(change.hit.id)) return;
-      this.remove(change.hit.id);
+      const { hit } = change;
+      const shuttle = this.birds.get(hit.id);
+      if (!this.allowHits || shuttle?.x !== hit.x || shuttle.y !== hit.y)
+        return;
+      const { landed } = strike(shuttle, hit);
+      if (landed) {
+        const { id, x, y, angle } = landed;
+        this.sql.exec(
+          "UPDATE shuttles SET x = ?, y = ?, angle = ? WHERE id = ?",
+          x,
+          y,
+          angle,
+          id,
+        );
+        this.birds.set(id, landed);
+      } else this.remove(hit.id);
+      return { change: { hit, shuttle } };
     } else {
       const { id, x, y, angle, color } = change.drop;
       if (this.birds.has(id)) return;

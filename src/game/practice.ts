@@ -2,11 +2,14 @@ import { createCourt } from "./court";
 import { dropsEnabled } from "./dropPreference";
 import { gameFeatures } from "./features";
 import { createProfile } from "./profile";
-import type { Point } from "./match";
+import { step, type Point } from "./match";
 import { shareShuttles } from "./socket";
+import { fullSpeed, strike } from "./strike";
+import { readSwing, sample, track, type Sample } from "./swing";
 import {
   bandColors,
   pickBandColor,
+  type Hit,
   type Shuttle,
   type Update,
 } from "./shuttles";
@@ -25,21 +28,21 @@ const service = features.clicks
 const endpoint = features.multiplayer ? service : undefined;
 const games = features.computer || Boolean(endpoint);
 const profile = createProfile(root, features.computer, Boolean(endpoint));
-const birds = new Map<string, { svg: SVGSVGElement; shuttle: Shuttle }>();
+type Bird = { svg: SVGSVGElement; shuttle: Shuttle; flying?: boolean };
+const birds = new Map<string, Bird>();
 let color: string | undefined;
 let count = 0;
 let equipped = false;
-let drag:
-  | {
-      id: number;
-      start: Point;
-      previous: Point;
-      time: number;
-      moved: boolean;
-      scored: boolean;
-      link: boolean;
-    }
-  | undefined;
+type Drag = {
+  id: number;
+  start: Point;
+  samples: Sample[];
+  moved: boolean;
+  contact?: string;
+  struck: boolean;
+  link: boolean;
+};
+let drag: Drag | undefined;
 let suppressClick = false;
 let followThrough: Animation | undefined;
 
@@ -57,19 +60,28 @@ function save() {
   }
 }
 
+function place(svg: SVGSVGElement, { x, y, angle }: Shuttle) {
+  svg.style.left = x * 100 + "%";
+  svg.style.top = y * 100 + "%";
+  svg.style.transform = `rotate(${angle}rad)`;
+}
+
 function add(shuttle: Shuttle) {
-  const { id, x, y, angle } = shuttle;
+  const { id } = shuttle;
   if (birds.has(id)) return;
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   svg.setAttribute("viewBox", "-49 -32 64 64");
   svg.innerHTML = '<use href="#shuttle"></use>';
   if (bandColors.includes(shuttle.color))
     svg.style.setProperty("--shuttle-band", shuttle.color);
-  svg.style.left = x * 100 + "%";
-  svg.style.top = y * 100 + "%";
-  svg.style.transform = `rotate(${angle}rad)`;
+  place(svg, shuttle);
   birds.set(id, { svg, shuttle });
   layer.append(svg);
+}
+
+function remove(id: string) {
+  birds.get(id)?.svg.remove();
+  birds.delete(id);
 }
 
 function receive(update: Update) {
@@ -80,14 +92,15 @@ function receive(update: Update) {
   } else if ("drop" in update) {
     add(update.drop);
   } else if ("remove" in update) {
-    birds.get(update.remove)?.svg.remove();
-    birds.delete(update.remove);
+    remove(update.remove);
   } else {
-    const { id, ux, uy, power } = update.hit;
-    const bird = birds.get(id);
-    if (!bird) return;
-    birds.delete(id);
-    fly(bird.svg, bird.shuttle, ux, uy, power);
+    if (update.shuttle) {
+      // Another visitor hit first. Start from the shared position.
+      remove(update.hit.id);
+      add(update.shuttle);
+    }
+    const bird = birds.get(update.hit.id);
+    if (bird) fly(bird, update.hit);
   }
 }
 
@@ -186,80 +199,106 @@ function drop(e: MouseEvent) {
   save();
 }
 
-// Travel just beyond the edge in the swing direction. A short flight on a phone
-// should be as easy to follow as a long one on a desktop.
-function fly(
-  bird: SVGSVGElement,
-  p: Shuttle,
-  ux: number,
-  uy: number,
-  power: number,
-) {
+// Scale the shared flight to this screen.
+function fly(bird: Bird, hit: Hit) {
+  const { svg, shuttle } = bird;
+  const { path, landed } = strike(shuttle, hit);
+  const end = landed ?? shuttle;
   const width = layer.clientWidth;
   const height = layer.clientHeight;
-  const exitX = (ux > 0 ? 1 - p.x : p.x) * width;
-  const exitY = (uy > 0 ? 1 - p.y : p.y) * height;
-  const length = Math.min(
-    ux ? (exitX + 32) / Math.abs(ux) : Infinity,
-    uy ? (exitY + 32) / Math.abs(uy) : Infinity,
-  );
-  const dx = length * ux;
-  const dy = length * uy;
-  const lift = Math.min(100, p.y * height * 0.7, Math.abs(dx) * 0.18);
-  const duration =
-    690 -
-    110 * power +
-    650 * Math.max(Math.abs(dx) / width, Math.abs(dy) / height);
-
-  // Bend the path under gravity and turn the cork into the direction of travel.
-  let angle = p.angle;
-  // Normalize quadratic drag to the available space so even a soft tap
-  // travels off the page. The dip under gravity follows elapsed time.
-  const loss = 0.6 + power;
-  const frames = Array.from({ length: 33 }, (_, i) => {
-    const t = i / 32;
-    const progress = Math.log1p(loss * t) / Math.log1p(loss);
-    const rate = loss / ((1 + loss * t) * Math.log1p(loss));
-    const y = dy * progress - 4 * lift * t * (1 - t);
-    const turn =
-      Math.atan2(dy * rate + 4 * lift * (2 * t - 1), dx * rate) - angle;
-    angle += Math.atan2(Math.sin(turn), Math.cos(turn)) * Math.min(1, i / 3);
+  let angle = shuttle.angle;
+  const turn = (to: number, rate: number) => {
+    angle += Math.atan2(Math.sin(to - angle), Math.cos(to - angle)) * rate;
+  };
+  const frames = path.map(({ x, y }, i) => {
+    const last = path[i - 1];
+    // The cork turns into the direction of travel right after the impact.
+    if (last)
+      turn(
+        Math.atan2((y - last.y) * height, (x - last.x) * width),
+        Math.min(1, i / 3),
+      );
     return {
-      transform: `translate(${dx * progress}px,${y}px) rotate(${angle}rad)`,
+      transform: `translate(${(x - end.x) * width}px,${(y - end.y) * height}px) rotate(${angle}rad)`,
+      opacity: 1,
     };
   });
-  const flight = bird.animate(frames, {
+  // Tip over onto the floor, or fade if the shuttle came down on the page edge.
+  for (let i = 1; i <= 8; i++) {
+    if (landed) turn(landed.angle, i / 8);
+    const { x, y } = landed ?? path[path.length - 1];
+    frames.push({
+      transform: `translate(${(x - end.x) * width}px,${(y - end.y) * height}px) rotate(${angle}rad)`,
+      opacity: landed ? 1 : 1 - i / 8,
+    });
+  }
+  const duration = (frames.length - 1) * step * 1000;
+
+  if (landed) {
+    place(svg, landed);
+    bird.shuttle = landed;
+    bird.flying = true;
+  } else birds.delete(shuttle.id);
+  svg.animate(frames, {
     duration,
-    fill: "forwards",
-  });
-  flight.onfinish = () => bird.remove();
+    fill: landed ? "none" : "forwards",
+  }).onfinish = () => {
+    bird.flying = false;
+    if (!landed) svg.remove();
+  };
 }
 
-// Sweep the entire segment, including shuttles between two sparse pointer events.
-function sweep(from: Point, to: Point, elapsed: number) {
+// Find the first shuttle along the entire segment, including those between two
+// sparse pointer events.
+function touch(from: Point, to: Point) {
   const dx = to.x - from.x,
     dy = to.y - from.y;
   const distance = Math.hypot(dx, dy);
-  if (!distance) return false;
-  let hit = false;
-  for (const [id, { shuttle: p }] of birds) {
+  if (!distance) return;
+  let first: { id: string; t: number; offset: number } | undefined;
+  for (const [id, { shuttle: p, flying }] of birds) {
+    if (flying) continue;
     const x = p.x * layer.clientWidth - from.x,
       y = p.y * layer.clientHeight - from.y;
     const t = Math.max(
       0,
       Math.min(1, (x * dx + y * dy) / (distance * distance)),
     );
-    const offset = Math.hypot(x - t * dx, y - t * dy) / 37;
-    if (offset > 1) continue;
-    hit = true;
-    const power =
-      Math.min(1, distance / Math.max(16, elapsed) / 2.5) *
-      (1 - 0.4 * offset ** 2);
-    const change = { hit: { id, ux: dx / distance, uy: dy / distance, power } };
-    receive(change);
-    share?.(change);
+    const offset = Math.hypot(x - t * dx, y - t * dy);
+    if (offset > 37) continue;
+    if (!first || t < first.t || (t === first.t && offset < first.offset))
+      first = { id, t, offset };
   }
-  return hit;
+  return first?.id;
+}
+
+// A stroke hits at most one shuttle, with the swing of a match.
+function swing(stroke: Drag) {
+  if (drag !== stroke || !stroke.contact) return;
+  const shuttle = birds.get(stroke.contact)?.shuttle;
+  stroke.contact = undefined;
+  const read = readSwing(stroke.samples, layer.clientWidth);
+  if (!shuttle || !read) return;
+  stroke.struck = true;
+  const { id, x, y } = shuttle;
+  const { dx, dy, speed, curve = 0 } = read;
+  const distance = Math.hypot(dx, dy);
+  const change = {
+    hit: {
+      id,
+      x,
+      y,
+      ux: dx / distance,
+      uy: dy / distance,
+      power: Math.min(1, speed / fullSpeed),
+      curve,
+    },
+  };
+  receive(change);
+  share?.(change);
+  count = Math.min(goal, count + 1);
+  progress();
+  save();
 }
 
 function move(e: PointerEvent) {
@@ -268,22 +307,19 @@ function move(e: PointerEvent) {
   racket.style.display = "block";
   racket.style.translate = `${p.x}px ${p.y}px`;
   if (!drag || drag.id !== e.pointerId) return;
+  const previous = drag.samples[drag.samples.length - 1];
+  track(drag.samples, e);
   if (!drag.moved && Math.hypot(p.x - drag.start.x, p.y - drag.start.y) < 10)
     return;
+  const from = drag.moved ? previous : drag.start;
   drag.moved = true;
-  const dx = p.x - drag.previous.x;
-  const dy = p.y - drag.previous.y;
+  const dx = p.x - from.x;
+  const dy = p.y - from.y;
   if (dx || dy) racket.style.rotate = `${(62 * dx) / Math.hypot(dx, dy)}deg`;
-  if (sweep(drag.previous, p, e.timeStamp - drag.time)) {
-    if (!drag.scored) {
-      drag.scored = true;
-      count = Math.min(goal, count + 1);
-      progress();
-    }
-    save();
-  }
-  drag.previous = p;
-  drag.time = e.timeStamp;
+  if (drag.struck || drag.contact) return;
+  drag.contact = touch(from, p);
+  // Include the follow-through so a swing that starts at the shuttle counts.
+  if (drag.contact) setTimeout(swing, 80, drag);
 }
 
 // Native image and link dragging can cancel the pointer stream mid-swing.
@@ -304,10 +340,9 @@ document.addEventListener("pointerdown", (e) => {
   drag = {
     id: e.pointerId,
     start: position(e),
-    previous: position(e),
-    time: e.timeStamp,
+    samples: [sample(e)],
     moved: false,
-    scored: false,
+    struck: false,
     link: !!target.closest("a"),
   };
   move(e);
@@ -316,6 +351,7 @@ document.addEventListener("pointermove", move);
 document.addEventListener("pointerup", (e) => {
   if (drag?.id !== e.pointerId) return;
   move(e);
+  swing(drag);
   // A quick touch after a swipe may end without a synthetic click.
   suppressClick = drag.moved || !drag.link;
   if (!drag.moved && !drag.link) drop(e);
