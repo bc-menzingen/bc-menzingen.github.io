@@ -1,4 +1,4 @@
-import { shuttleLimit, type Change, type Update } from "./shuttles.ts";
+import { burstLimit, type Change, type Update } from "./shuttles.ts";
 
 export function socketUrl(endpoint: string) {
   try {
@@ -78,6 +78,6 @@ export function shareShuttles(
     if (!socket) return;
     if (ready && socket.readyState === WebSocket.OPEN)
       socket.send(JSON.stringify(change));
-    else if (!ready && pending.length < shuttleLimit) pending.push(change);
+    else if (!ready && pending.length < burstLimit) pending.push(change);
   };
 }

@@ -176,26 +176,31 @@ async (page) => {
   await swipe(540);
   assert(await page.locator('.swing-count .hit').count() === 0, 'A missed swing must not count');
   await swipe(410);
-  assert(await page.locator('.swing-count .hit').count() === 1, 'One swing through two shuttles must count once');
-  const flights = await page.locator('#shuttles svg').evaluateAll((birds) =>
-    birds.map((bird) => {
-      const [flight] = bird.getAnimations();
-      const duration = flight.effect.getTiming().duration;
-      flight.currentTime = duration / 2;
-      const box = bird.getBoundingClientRect();
-      return duration >= 800 && box.left > 190 && box.right < innerWidth && box.top + box.height / 2 < 410;
-    })
-  );
-  assert(flights.length === 2 && flights.every(Boolean), 'Both shuttles must arc across the screen before exiting');
+  assert(await page.locator('.swing-count .hit').count() === 1, 'A swing through two shuttles must count once');
+  const flying = () => birds.evaluateAll((all) => all.map((bird) => bird.getAnimations().length));
+  assert((await flying()).join() === '1,0', 'A swing must only hit the first shuttle in its path');
+  await page.waitForFunction(() => [...document.querySelectorAll('#shuttles svg')].every((bird) => !bird.getAnimations().length));
+  // A slow drag leaves the other shuttle on the floor, a fifth of the page lower.
+  await page.mouse.move(150, 410);
+  await page.mouse.down();
+  for (let x = 155; x <= 215; x += 5) {
+    await page.mouse.move(x, 410);
+    await page.waitForTimeout(40);
+  }
+  await page.mouse.up();
+  assert(await page.locator('.swing-count .hit').count() === 2, 'A soft hit must count');
+  await page.waitForFunction(() => [...document.querySelectorAll('#shuttles svg')].every((bird) => !bird.getAnimations().length));
+  const lying = await birds.last().evaluate((bird) => parseFloat(bird.style.top) / 100 * innerHeight);
+  assert(Math.abs(lying - 410 - 844 * 0.2) < 10, 'A soft hit must land on the floor');
   // A linked image must allow a swipe without following the link or starting native drag.
   const logo = await page.locator('.logo img').boundingBox();
   const logoY = logo.y + logo.height / 2;
   await page.locator('.logo img').click();
   await racket.click();
   await swipe(logoY);
-  assert(await page.locator('.swing-count .hit').count() === 2, 'Swiping the linked logo must count');
+  assert(await page.locator('.swing-count .hit').count() === 3, 'Swiping the linked logo must count');
   assert(await racket.getAttribute('aria-pressed') === 'true', 'Swiping the logo must not navigate');
-  for (let i = 3; i <= 10; i++) {
+  for (let i = 4; i <= 10; i++) {
     await page.mouse.click(160, 410);
     await swipe(410);
     assert(await robot.isVisible() === (i === 10), 'Unlock on the tenth successful swing');

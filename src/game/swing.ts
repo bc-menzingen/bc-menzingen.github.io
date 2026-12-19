@@ -2,6 +2,20 @@ import { clamp, type Point, type Swing } from "./match.ts";
 
 export type Sample = Point & { time: number };
 
+export function sample(e: PointerEvent): Sample {
+  return { x: e.clientX, y: e.clientY, time: e.timeStamp };
+}
+
+export function track(samples: Sample[], e: PointerEvent) {
+  const moves = e.getCoalescedEvents?.();
+  if (moves?.length) {
+    for (const move of moves) samples.push(sample(move));
+  } else samples.push(sample(e));
+  // Ignore an old windup and bound memory when a pointer stays down.
+  while (samples.length > 2 && samples[1].time < e.timeStamp - 250)
+    samples.shift();
+}
+
 // Use distance along the swipe so dense mouse events and sparse touch events
 // describe the same bend. A positive angle points down for either hand.
 export function readSwing(path: Sample[], width: number): Swing | undefined {

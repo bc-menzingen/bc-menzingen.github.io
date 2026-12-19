@@ -92,6 +92,11 @@ export function shot(
   };
 }
 
+// Drops and net shots absorb more of the impact.
+export function restitution(stroke: string) {
+  return stroke === "Drop" || stroke === "Netzball" ? 0.22 : 0.36;
+}
+
 function player(x: number) {
   return {
     x,
@@ -148,9 +153,8 @@ function launch(m: Match, side: Side, swing: Swing, serve = false) {
     const incoming = (b.vx / horizontal) * nx + (b.vy / vertical) * ny;
     const stretch = Math.max(0, Math.abs(b.y - p.y) - 26) / 90;
     const racketSpeed = s.pace * (1 - 0.25 * stretch ** 2);
-    const restitution =
-      s.name === "Drop" || s.name === "Netzball" ? 0.22 : 0.36;
-    const rebound = (1 + restitution) * racketSpeed - restitution * incoming;
+    const bounce = restitution(s.name);
+    const rebound = (1 + bounce) * racketSpeed - bounce * incoming;
     const arrival = Math.atan2(b.vy, b.vx);
     b.vx = nx * rebound * horizontal;
     b.vy = ny * rebound * vertical;

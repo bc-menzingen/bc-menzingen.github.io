@@ -59,10 +59,12 @@ See [ADR 0005](decisions/0005-keep-live-badminton-optional.md).
 - [Practice](../../src/game/practice.ts) leaves a shuttle at each click or tap.
   With a game endpoint configured, visitors on all game-enabled pages share the same
   shuttles. Without one, shuttles stay in the tab.
-  Pick up the racket to drag through shuttles. Each stroke that hits one or more
-  counts once. A fast swipe through the center launches a shuttle faster than
-  a glancing hit. The page animation scales the drag curve to the distance to
-  the edge of the viewport so even a gentle hit clears the page.
+  Pick up the racket to drag through shuttles. Each stroke hits at most one,
+  the first in its path. The [strike](../../src/game/strike.ts) uses the swing,
+  shots and flight of a match. An invisible floor lies a fifth of the page below
+  the shuttle, or 5% above the bottom edge for low shuttles. A hard swing
+  sends the shuttle out at the side. After a soft one it lands on the floor and
+  stays there for the next stroke. Crossing the whole page takes two.
   The tenth successful swing unlocks the robot for the rest of the tab session.
   Take the racket again or press Escape to resume normal touch scrolling.
 - [Court](../../src/game/court.ts) opens a modal match over a local
@@ -92,8 +94,11 @@ See [ADR 0005](decisions/0005-keep-live-badminton-optional.md).
   on the left. First to five wins.
 - [Match](../../src/game/match.ts) handles footwork, shots, flight, collisions and
   points. It runs in the browser for solo play and in the [Worker](../../worker/index.js)
-  for live matches. Waiting connections can hibernate. A pair has 30 seconds to
-  signal readiness. The Worker sends both players the same match state 30 times a second.
+  for live matches. After a live match both players stay connected and can join the
+  queue again from the court, so two players alone meet for a rematch. The Worker
+  tells a player when the latest opponent leaves. Idle and waiting connections
+  can hibernate. A pair has 30 seconds to signal readiness. The Worker sends
+  both players the same match state 30 times a second.
 
 ### Shuttle flight and impact
 
@@ -161,11 +166,19 @@ PUBLIC_GAME_FEATURES=shuttle-clicks,racket,computer-game,multiplayer-game
 
 With `shuttle-clicks` and `PUBLIC_GAME_SOCKET`, every page with the overlay connects to
 `/shuttles` on the Worker, including when `multiplayer-game` is disabled.
-The [shuttle board](../../worker/shuttles.js) keeps up to 40 unhit shuttles
+The [shuttle board](../../worker/shuttles.js) keeps up to 200 unhit shuttles
 across visits. Each [connection](../../src/game/socket.ts) starts with the
 current set. Drops use whole viewport percentages so shuttles appear at
 corresponding positions on different screens. A hit sends the shuttle flying
-for everyone. Only the visitor swinging the racket earns progress.
+for everyone. The Worker and every browser compute the same landing from the
+swing, in percentages of the page. The Worker ignores a hit on a shuttle that
+has moved in the meantime. Only the visitor swinging the racket earns progress.
+
+A stroke costs the Worker one incoming message and one SQL statement. The
+object sets no timers for the flight and hibernates between messages. Each
+connection may send 40 changes at once, then ten per second. Waking the object
+reads the whole board. See
+[ADR 0012](decisions/0012-land-soft-hits-on-the-page.md).
 
 On the first drop, the browser chooses a band color, preferring one missing
 from the visible board, and saves it in local storage under `badminton-band-v1`.
@@ -268,6 +281,12 @@ Only the second should gain a swing. Put the racket away.
 In the first profile, start a computer rally. Take the racket in the second. The current point should
 finish and both scores should reset to zero for the live match. Closing either
 court should end the live match. The shuttle connection stays open.
+
+Let a live match finish by missing five serves. Both courts should offer ↻. After
+the first click that court waits for an opponent. After the second a new match
+starts at zero for both. Closing a waiting court leaves the queue. Close one court
+during a match, on the result and while the other waits. The other court should
+say that the opponent has left.
 For the regular browser suite, leave `PUBLIC_GAME_SOCKET` unset. Use the
 default build to check that badminton stays off, build with
 `PUBLIC_GAME_FEATURES=shuttle-clicks` to check the first release, or rebuild with

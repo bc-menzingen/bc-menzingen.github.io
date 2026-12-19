@@ -10,6 +10,7 @@ import {
   shuttleLimit,
   readChange,
 } from "../src/game/shuttles.ts";
+import { floorBelow, strike } from "../src/game/strike.ts";
 
 function storage(t) {
   const db = new DatabaseSync(":memory:");
@@ -30,6 +31,10 @@ function shuttle() {
     angle: Math.PI,
     color: bandColors[2],
   };
+}
+
+function swing({ id, x, y }, power, ux = 1) {
+  return { id, x, y, ux, uy: 0, power, curve: 0 };
 }
 
 test("new colors favor unused bands and reuse the palette on a busy board", () => {
@@ -66,7 +71,7 @@ test("a new visitor sees outstanding drops and only the first hit is shared", (t
   const sql = storage(t);
   const board = new ShuttleBoard(sql, true);
   const drop = shuttle();
-  const hit = { id: drop.id, ux: -0.6, uy: 0.8, power: 0.5 };
+  const hit = { ...swing(drop, 0.5, -0.6), uy: 0.8 };
   const send = (change) => board.apply(JSON.stringify(change));
   assert.equal(send({ hit }), undefined);
   assert.deepEqual(send({ drop: { ...drop, page: "/" } }), {
@@ -77,16 +82,74 @@ test("a new visitor sees outstanding drops and only the first hit is shared", (t
     snapshot: [drop],
   });
   assert.deepEqual(send({ hit: { ...hit, player: "guest" } }), {
-    change: { hit },
+    change: { hit, shuttle: drop },
   });
   assert.equal(send({ hit }), undefined);
   assert.deepEqual(new ShuttleBoard(sql, true).snapshot(), { snapshot: [] });
 });
 
+test("a soft hit keeps the shuttle on the floor and a stale hit is ignored", (t) => {
+  const sql = storage(t);
+  const board = new ShuttleBoard(sql, true);
+  const drop = { ...shuttle(), x: 0.5, y: 0.4 };
+  const other = shuttle();
+  for (const bird of [drop, other]) board.apply(JSON.stringify({ drop: bird }));
+  const hit = swing(drop, 0.1);
+  const { landed } = strike(drop, hit);
+  assert.ok(landed.x > 0.5 && landed.x < 1);
+  assert.equal(landed.y, 0.6);
+  assert.deepEqual(board.apply(JSON.stringify({ hit })), {
+    change: { hit, shuttle: drop },
+  });
+  assert.equal(board.apply(JSON.stringify({ hit })), undefined);
+  // The shuttle keeps its place in the eviction order.
+  assert.deepEqual(new ShuttleBoard(sql, true).snapshot().snapshot, [
+    landed,
+    other,
+  ]);
+  assert.ok(board.apply(JSON.stringify({ hit: swing(landed, 1) })));
+  assert.deepEqual(board.snapshot().snapshot, [other]);
+});
+
+test("the swing decides whether a shuttle lands or leaves on either side", () => {
+  const bird = { ...shuttle(), x: 0.5, y: 0.4 };
+  const distance = (power, ux = 1) =>
+    Math.abs(strike(bird, swing(bird, power, ux)).landed?.x - 0.5);
+  assert.ok(distance(0.02) < distance(0.08));
+  assert.ok(distance(0.08) < distance(0.15));
+  for (const ux of [1, -1]) {
+    const { path, landed } = strike(bird, swing(bird, 1, ux));
+    assert.equal(landed, undefined);
+    assert.ok(ux > 0 ? path.at(-1).x > 1 : path.at(-1).x < 0);
+  }
+});
+
+test("every flight stays between the top of the page and the floor and ends", () => {
+  assert.equal(floorBelow(0.3), 0.5);
+  for (const y of [0.8, 0.9, 0.95]) assert.equal(floorBelow(y), 0.95);
+  assert.equal(floorBelow(1), 1);
+  for (const x of [0, 0.5, 1])
+    for (const y of [0, 0.1, 0.5, 0.9, 1])
+      for (const power of [0, 0.1, 0.5, 1])
+        for (const uy of [-1, -0.6, 0, 0.6, 1])
+          for (const curve of [-1, 0, 1]) {
+            const bird = { ...shuttle(), x, y };
+            const ux = Math.sqrt(1 - uy * uy);
+            const { path, ground } = strike(bird, {
+              ...swing(bird, power, ux),
+              uy,
+              curve,
+            });
+            assert.ok(path.length < 300);
+            for (const p of path)
+              assert.ok(p.y > -0.001 && p.y < ground + 0.001);
+          }
+});
+
 test("the clicks-only release shares drops but ignores hits", (t) => {
   const board = new ShuttleBoard(storage(t), false);
   const drop = shuttle();
-  const hit = { id: drop.id, ux: 1, uy: 0, power: 1 };
+  const hit = swing(drop, 1);
   assert.deepEqual(board.apply(JSON.stringify({ drop })), { change: { drop } });
   assert.equal(board.apply(JSON.stringify({ hit })), undefined);
   assert.deepEqual(board.snapshot(), { snapshot: [drop] });
@@ -164,7 +227,7 @@ test("only the correct reset password clears the board across hibernation", asyn
 
 test("invalid drops and hits cannot be relayed", () => {
   const drop = shuttle();
-  const hit = { id: drop.id, ux: 1, uy: 0, power: 1 };
+  const hit = swing(drop, 1);
   for (const input of [
     null,
     {},
@@ -179,6 +242,9 @@ test("invalid drops and hits cannot be relayed", () => {
     JSON.stringify({ drop: { ...drop, color: null } }),
     JSON.stringify({ hit: { ...hit, ux: 0 } }),
     JSON.stringify({ hit: { ...hit, power: 1.1 } }),
+    JSON.stringify({ hit: { ...hit, x: 2 } }),
+    JSON.stringify({ hit: { ...hit, curve: 1.1 } }),
+    JSON.stringify({ hit: { ...hit, curve: undefined } }),
     JSON.stringify({ remove: drop.id }),
     JSON.stringify({ reset: true }),
     JSON.stringify({ snapshot: [drop] }),
